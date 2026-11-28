@@ -2,3 +2,5 @@ node_modules/
 .wrangler/
 .local/
 .dev.vars
+__pycache__/
+site/films/

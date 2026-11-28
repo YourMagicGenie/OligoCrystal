@@ -22,8 +22,8 @@ if (!target) {
   process.exit(2);
 }
 
-const bucket = readFileSync(join(repo, "wrangler.jsonc"), "utf8").match(/"bucket_name":\s*"([^"]+)"/)?.[1];
-if (!bucket) throw new Error("no R2 bucket_name in wrangler.jsonc");
+const bucket = readFileSync(join(repo, "wrangler.jsonc"), "utf8").match(/"binding":\s*"GALLERY",\s*"bucket_name":\s*"([^"]+)"/)?.[1];
+if (!bucket) throw new Error("no GALLERY R2 bucket in wrangler.jsonc");
 
 if (!existsSync(published)) {
   console.log("No built gallery photos on this computer; the R2 bucket is left as it is.");

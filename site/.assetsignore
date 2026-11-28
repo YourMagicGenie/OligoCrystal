@@ -1,0 +1,2 @@
+# Built films are served from R2 by src/worker.js, not as static files.
+films/
