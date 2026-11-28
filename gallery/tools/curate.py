@@ -186,7 +186,7 @@ def job_publish(log):
         raise RuntimeError("build failed")
     t = subprocess.run(["node", "--test", "test/site.test.mjs"], cwd=lib.ROOT, capture_output=True, text=True)
     log("Site checks passed." if t.returncode == 0 else "Site checks FAILED: " + t.stdout[-400:])
-    log("Preview it with Preview site; nothing is online until you deploy.")
+    log("Preview it with Preview site; nothing is online until you run npm run deploy at the repo root.")
 
 
 # ---------- HTTP ----------
@@ -309,7 +309,8 @@ class Handler(BaseHTTPRequestHandler):
 
 
 def preview_server():
-    """Serve site/ on :8762 the way Cloudflare does (/gallery -> gallery.html)."""
+    """Serve the website on :8762 the way Cloudflare does (/gallery -> gallery.html),
+    with the gallery photos (online they come from R2) read from .local/published."""
     from functools import partial
     from http.server import SimpleHTTPRequestHandler
 
@@ -326,6 +327,14 @@ def preview_server():
             if p != "/" and "." not in p.rsplit("/", 1)[-1] and (lib.SITE / (p.lstrip("/") + ".html")).exists():
                 self.path = p + ".html"
             return super().send_head()
+
+        def translate_path(self, path):
+            p = urlparse(path).path
+            if p.startswith("/gallery/a/"):
+                rel = p[len("/gallery/a/"):]
+                if "/" in rel and ".." not in rel:
+                    return str(lib.PUBLISHED / rel)
+            return super().translate_path(path)
 
     srv = Server(("127.0.0.1", PORT + 1), partial(Site, directory=str(lib.SITE)))
     threading.Thread(target=srv.serve_forever, daemon=True).start()

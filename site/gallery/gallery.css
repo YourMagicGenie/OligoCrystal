@@ -1,4 +1,5 @@
-/* OligoCrystal Crystal Gallery: not a brochure. Black wall, the crystals do the talking. */
+/* OligoCrystal Crystal Gallery (/gallery): not a brochure. Black wall, the crystals do the talking.
+   Loaded only by gallery.html, so it never clashes with the jewelry pages' /styles.css. */
 :root {
   --bg: #050507;
   --ink: #f1efe8;
@@ -31,8 +32,8 @@ img { display: block; max-width: 100%; height: auto; }
   padding: 1rem clamp(1rem, 4vw, 2.5rem);
   background: linear-gradient(var(--bg), rgba(5, 5, 7, 0));
 }
-.mark { font: 400 1.2rem/1 var(--serif); letter-spacing: .04em; text-decoration: none; }
-.mark em { color: var(--muted); }
+.brand { display: flex; gap: .55rem; align-items: center; font: 400 1.2rem/1 var(--serif); letter-spacing: .04em; text-decoration: none; }
+.brand:hover { color: var(--ink); }
 .bar nav { display: flex; flex-wrap: wrap; gap: .25rem 1.25rem; font-size: .88rem; letter-spacing: .08em; text-transform: uppercase; }
 .bar nav a { color: var(--muted); text-decoration: none; }
 .bar nav a:hover, .bar nav a[aria-current] { color: var(--ink); }
@@ -94,7 +95,7 @@ h2 { font-size: clamp(1.8rem, 4.5vw, 3rem); }
 .foot p { max-width: 46rem; margin: 0 0 .75rem; }
 
 /* Gallery wall */
-.gallery-head { padding: 6.5rem clamp(1rem, 4vw, 2.5rem) 1.5rem; }
+.gallery-head { max-width: 90rem; margin: 0 auto; padding: 2.5rem clamp(.5rem, 2vw, 2.5rem) 1.5rem; scroll-margin-top: 4rem; }
 .filters { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: 1.25rem; }
 .filters button {
   display: inline-flex; align-items: center; gap: .45rem; min-height: 2.5rem; padding: .4rem .9rem;
@@ -108,10 +109,16 @@ h2 { font-size: clamp(1.8rem, 4.5vw, 3rem); }
 .sw-green { background: #46c46a; } .sw-teal { background: #2fc6c0; } .sw-blue { background: #4a86f0; }
 .sw-violet { background: #9b6cf0; } .sw-magenta { background: #e054c4; } .sw-white { background: #e9e7e0; }
 
+/* Five crystals per row (three on phones); gallery.js shows 25 at a time and
+   adds 25 more as you scroll. */
 .wall {
-  list-style: none; margin: 0; padding: 0 clamp(.25rem, 1vw, .75rem) 3rem;
-  display: grid; grid-template-columns: repeat(auto-fill, minmax(min(9rem, 30vw), 1fr)); gap: clamp(.25rem, 1vw, .75rem);
+  list-style: none; margin: 0 auto; padding: 0 clamp(.5rem, 2vw, 2.5rem) 3rem; max-width: 90rem;
+  display: grid; grid-template-columns: repeat(5, 1fr); gap: clamp(.4rem, 1.4vw, 1.25rem);
 }
+@media (max-width: 40rem) { .wall { grid-template-columns: repeat(3, 1fr); } }
+.more { text-align: center; color: var(--muted); font-size: .85rem; letter-spacing: .12em; text-transform: uppercase; margin: 0 0 3rem; }
+.visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.opening .hint { color: var(--muted); max-width: 34rem; margin: 0; }
 .wall li[hidden] { display: none; }
 .wall a { display: block; overflow: hidden; aspect-ratio: 1; border-radius: 50%; background: var(--faint); }
 .wall img { width: 100%; height: 100%; object-fit: cover; transition: transform .6s ease, opacity .3s; }

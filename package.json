@@ -3,9 +3,9 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "test": "node --test test/*.test.mjs",
-    "dev": "wrangler dev",
-    "deploy": "npm test && wrangler deploy"
+    "test": "node --test test/*.test.mjs gallery/test/*.test.mjs",
+    "dev": "node gallery/tools/publish-images.mjs --local && node films/publish-films.mjs --local && wrangler dev",
+    "deploy": "npm test && node gallery/tools/publish-images.mjs --remote && node films/publish-films.mjs --remote && wrangler deploy"
   },
   "devDependencies": {
     "wrangler": "4.160.0"

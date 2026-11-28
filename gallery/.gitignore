@@ -1,10 +1,10 @@
 node_modules/
 .wrangler/
 .dev.vars
-# Private: source photo paths, catalogue-number map, curation working files.
+# Private: source photo paths, catalogue-number map, curation working files,
+# and the built photos (.local/published/), which go to R2, never to git.
 .local/
 __pycache__/
 .venv/
-# Published images are built from private photos on this laptop and deployed
-# from here; thousands of them would bloat git.
+# Where photos were built before the sites were combined (build_gallery.py moves them).
 site/a/
