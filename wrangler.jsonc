@@ -1,13 +1,22 @@
 {
-  // Static assets only: no Worker script, no bindings, no stored data.
+  // Static site from ./site, plus one small Worker that serves the Crystal
+  // Gallery's photos from a private R2 bucket. No other bindings, no logs,
+  // no stored visitor data.
   "name": "oligocrystal-website",
+  "main": "src/worker.js",
   "compatibility_date": "2026-11-10",
   "workers_dev": true,
   "assets": {
     "directory": "./site",
+    "binding": "ASSETS",
     "not_found_handling": "404-page",
-    "html_handling": "auto-trailing-slash"
+    "html_handling": "auto-trailing-slash",
+    // Only gallery photo requests run the Worker; every other path is a plain static file.
+    "run_worker_first": ["/gallery/a/*"]
   },
+  "r2_buckets": [
+    { "binding": "GALLERY", "bucket_name": "oligocrystal-gallery-images" }
+  ],
   "observability": { "enabled": false },
   "routes": [
     { "pattern": "oligocrystal.ymgconsultingservices.com", "custom_domain": true }

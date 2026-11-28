@@ -1,9 +1,10 @@
 # OligoCrystal Crystal Gallery
 
-Art-first gallery of the founder's microscope photographs of DNA crystals: https://crystals.ymgconsultingservices.com/
+Art-first gallery of the founder's microscope photographs of DNA crystals, part of the OligoCrystal website: https://oligocrystal.ymgconsultingservices.com/gallery
 
-- `site/` static pages served by a Cloudflare Worker (`oligocrystal-gallery`), no server code.
-- `tools/` the local curator, the photo scanner and the site build. They run only on the curating laptop.
+- The page itself is `../site/gallery.html` with `../site/gallery/` (its stylesheet and script). It deploys with the rest of the site.
+- The photos are served from the private R2 bucket `oligocrystal-gallery-images` by `../src/worker.js`, at `/gallery/a/t/OC-####.webp` (thumbnail) and `/gallery/a/f/OC-####.webp` (full view).
+- `tools/` holds the local curator, the photo scanner, the page build and the R2 upload. The curator and build run only on the curating laptop.
 
 ## Curating
 
@@ -11,7 +12,7 @@ Double-click **`Curate.cmd`** (the first run sets up Python packages). The curat
 
 | Tab | What it is |
 |---|---|
-| **Gallery** | What the site shows, in this order. Drag to rearrange, or select and press `T` (top), `B` (bottom), `S` (★ homepage), `H` (hide). Red `×N` badges mark similar shots next to each other; **Hide repeats in a row** clears them. |
+| **Gallery** | What the site shows, in this order. Drag to rearrange, or select and press `T` (top), `B` (bottom), `S` (★ hero image: the first starred crystal is the big image at the top of the page), `H` (hide). Red `×N` badges mark similar shots next to each other; **Hide repeats in a row** clears them. |
 | **Inbox** | New candidates, best first, with similar shots grouped (coloured underline). `A` adds to the Gallery (at the top), `H` hides. **Keep best of each similar group** hides the rest of each burst. |
 | **Hidden** | Never shown on the site. Bring anything back. |
 
@@ -19,12 +20,14 @@ Selecting: click, `Shift`-click for a range, `Ctrl`-click to add one, `Ctrl+A` f
 
 **Scan for new photos** looks through the photo libraries for new microscope shots; photos already scanned are skipped, so it's quick after the first time. Anything you put in `.local/incoming/` goes straight to the Inbox. Libraries, folders to skip, incoming folders and the Inbox threshold are in `.local/config.json`.
 
-**Publish to site** rebuilds the pages from the Gallery order and runs the site checks. **Preview site** shows the result at http://127.0.0.1:8762/ . Nothing is online until you deploy.
+**Publish to site** rebuilds the gallery page from the Gallery order, writes any new photos to `.local/published/`, and runs the gallery checks. **Preview site** shows the result at http://127.0.0.1:8762/gallery . Nothing is online until you deploy.
 
 ## Deploying
 
-From this folder: `npm install` once, then `npm run deploy` (runs the tests, then `wrangler deploy`). Built images (`site/a/`) are git-ignored and deploy from this laptop.
+From the repo root: `npm install` once, then `npm run deploy`. It runs the tests, then `tools/publish-images.mjs --remote` uploads only new or changed photos to R2 and deletes photos dropped from the Gallery, then `wrangler deploy` publishes the pages.
+
+The site can be deployed from any computer. Where there are no built photos (CI, a fresh clone), the upload step changes nothing and the photos already in R2 stay online.
 
 ## Privacy
 
-Source photo paths, library locations, decisions and thumbnails stay in git-ignored `.local/`. Published images are re-encoded to WebP, which removes EXIF/GPS data; a test checks this.
+Source photo paths, library locations, decisions and thumbnails stay in git-ignored `.local/`. Built photos (`.local/published/`) are re-encoded to WebP, which removes EXIF/GPS data. They are checked for metadata by the tests and again before every upload. The R2 bucket is private: photos are reachable only through the site's own address.

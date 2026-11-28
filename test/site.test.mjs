@@ -14,7 +14,8 @@ function walk(dir) {
   });
 }
 
-const files = walk(root);
+// The Crystal Gallery (site/gallery.html, site/gallery/) has its own checks in gallery/test/.
+const files = walk(root).filter((f) => !f.startsWith(join(root, "gallery")));
 const html = files.filter((f) => extname(f) === ".html");
 const svg = files.filter((f) => extname(f) === ".svg");
 const read = (f) => readFileSync(f, "utf8");
