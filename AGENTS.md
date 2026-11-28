@@ -1,11 +1,11 @@
 # AGENTS.md
 
-This repository holds the one OligoCrystal website, https://oligocrystal.ymgconsultingservices.com/ (Worker `oligocrystal-website`). Owner's choice, 2026-11-28: one site, one domain. The old crystals.ymgconsultingservices.com site is retired; don't bring back a second domain.
+This repository holds the one OligoCrystal website, https://oligocrystal.ymgconsultingservices.com/ (Worker `oligocrystal-website`). Owner's choice, 2026-11-28: one site, one domain. The old crystals.ymgconsultingservices.com site and its `oligocrystal-gallery` Worker were deleted on 2026-11-28; don't bring back a second domain.
 
 | Path | What it is |
 |---|---|
 | `/` (`site/index.html`) | Jewelry coming-soon page |
-| `/gallery` (`site/gallery.html`, `site/gallery/`) | **The Crystal Gallery**: an art-first gallery of the founder's microscope photographs of DNA crystals, used to impress investors and jewelry buyers. "The Gallery" is the last link in the top bar. Curated locally with `gallery/Curate.cmd`; tools and tests in `gallery/`. |
+| `/gallery` (`site/gallery.html`, `site/gallery/`) | **The Crystal Gallery**: an art-first gallery of the founder's microscope photographs of DNA crystals, used to impress investors and jewelry buyers. "The Gallery" is the first link in the top bar on every page (owner's choice, 2026-11-28). Curated locally with `gallery/Curate.cmd`; tools and tests in `gallery/`. |
 
 Paths are lowercase; `site/_redirects` sends other spellings to `/gallery`. Gallery photos are served from the private R2 bucket `oligocrystal-gallery-images` by `src/worker.js` (only `/gallery/a/*` runs the Worker). `npm run deploy` from the root runs both test suites, uploads new photos and deploys. CI runs both test suites.
 
