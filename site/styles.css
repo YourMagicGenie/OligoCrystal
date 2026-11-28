@@ -100,6 +100,38 @@ h3 { font-size: 1.15rem; }
 .card figcaption { padding-top: 1rem; }
 .card p { color: var(--muted); margin: 0; }
 
+/* Concept films */
+.film { margin: 0; }
+.film-wide { margin-top: 3rem; }
+.film-frame {
+  position: relative;
+  border-radius: var(--radius);
+  overflow: hidden;
+  background: #05050a;
+  border: 1px solid var(--line);
+  box-shadow: 0 30px 80px -30px rgba(180, 140, 255, .35), 0 0 0 1px rgba(79, 209, 197, .06);
+}
+.card .film-frame { border-radius: calc(var(--radius) - 4px); box-shadow: none; }
+.film-video { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; object-fit: cover; }
+.card .film-video { aspect-ratio: 1 / 1; }
+.film-wide figcaption { color: var(--muted); font-size: .95rem; max-width: 46rem; padding-top: .9rem; }
+.film-wide figcaption strong { color: var(--text); }
+.film-toggle {
+  position: absolute;
+  right: .75rem;
+  bottom: .75rem;
+  font: 600 .8rem/1 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  letter-spacing: .04em;
+  color: var(--text);
+  background: rgba(11, 11, 18, .65);
+  border: 1px solid rgba(236, 235, 245, .25);
+  border-radius: 999px;
+  padding: .5rem .85rem;
+  cursor: pointer;
+  backdrop-filter: blur(6px);
+}
+.film-toggle:hover { border-color: var(--amber); color: var(--amber); }
+
 details { border-bottom: 1px solid var(--line); padding: 1rem 0; max-width: 46rem; }
 summary { cursor: pointer; font-weight: 600; font-size: 1.08rem; }
 summary:hover { color: var(--teal); }

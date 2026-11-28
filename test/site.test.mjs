@@ -20,12 +20,16 @@ const svg = files.filter((f) => extname(f) === ".svg");
 const read = (f) => readFileSync(f, "utf8");
 const visibleText = (s) => s.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
 
-test("no inline styles, style blocks, scripts or event handlers (strict CSP)", () => {
+test("no inline styles, style blocks, inline scripts or event handlers (strict CSP)", () => {
   for (const f of [...html, ...svg]) {
     const s = read(f);
     assert.doesNotMatch(s, /\sstyle\s*=/i, `${f} has a style attribute`);
     assert.doesNotMatch(s, /<style[\s>]/i, `${f} has a <style> block`);
-    assert.doesNotMatch(s, /<script[\s>]/i, `${f} has a <script>`);
+    // Only first-party script files are allowed, never inline code.
+    for (const [tag] of s.matchAll(/<script\b[^>]*>[\s\S]*?<\/script>/gi)) {
+      assert.match(tag, /^<script src="\/[a-z-]+\.js" defer><\/script>$/, `${f}: ${tag}`);
+    }
+    if (extname(f) === ".svg") assert.doesNotMatch(s, /<script[\s>]/i, `${f} has a <script>`);
     assert.doesNotMatch(s, /\son[a-z]+\s*=/i, `${f} has an inline event handler`);
   }
 });
@@ -48,7 +52,7 @@ test("CSP and security headers are set for every path", () => {
 
 test("every local link and image resolves", () => {
   for (const f of html) {
-    for (const [, ref] of read(f).matchAll(/(?:href|src)="([^"]+)"/g)) {
+    for (const [, ref] of read(f).matchAll(/(?:href|src|poster)="([^"]+)"/g)) {
       if (/^(https?:|mailto:|#)/.test(ref)) continue;
       const path = ref.split("#")[0];
       if (!path) continue;
@@ -106,4 +110,33 @@ test("no unvalidated claims", () => {
     const t = visibleText(read(f)) + " " + (read(f).match(/<title>(.*?)<\/title>/)?.[1] ?? "");
     for (const re of banned) assert.doesNotMatch(t, re, `${f} matches ${re}`);
   }
+});
+
+test("scripts are first-party and make no network, storage or cookie calls", () => {
+  for (const f of files.filter((x) => extname(x) === ".js")) {
+    const s = read(f);
+    for (const re of [/fetch\s*\(/, /XMLHttpRequest/, /sendBeacon/, /document\.cookie/,
+      /localStorage/, /sessionStorage/, /indexedDB/, /WebSocket/, /https?:\/\//]) {
+      assert.doesNotMatch(s, re, `${f} matches ${re}`);
+    }
+  }
+});
+
+test("concept films are muted, inline, have posters and stay small", () => {
+  const s = read(join(root, "index.html"));
+  const videos = [...s.matchAll(/<video\b[^>]*>/g)].map((m) => m[0]);
+  assert.equal(videos.length, 3);
+  for (const v of videos) {
+    for (const attr of ["muted", "playsinline", "loop", "poster=", "aria-label="]) {
+      assert.ok(v.includes(attr), `${attr} missing: ${v}`);
+    }
+  }
+  for (const name of ["formation", "necklace", "earrings"]) {
+    for (const ext of ["mp4", "webm", "webp"]) {
+      const f = join(root, "films", `${name}.${ext}`);
+      assert.ok(existsSync(f), f);
+      assert.ok(statSync(f).size < 8 * 1024 * 1024, `${f} is over 8 MB`);
+    }
+  }
+  assert.match(read(join(root, "_headers")), /media-src 'self'/);
 });
