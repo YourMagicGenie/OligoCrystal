@@ -53,7 +53,7 @@ h1 { font:400 1.15rem Georgia, serif; margin:0 .5rem 0 0; }
   <div class="jobs">
     <button id="scan" title="Look for new photos in your libraries and the incoming folder">Scan for new photos</button>
     <button id="publish" title="Rebuild the site from the Gallery order">Publish to site</button>
-    <a id="preview" href="http://127.0.0.1:8762/" target="_blank" rel="noopener" style="color:var(--muted)">Preview site ↗</a>
+    <a id="preview" href="http://127.0.0.1:8762/gallery" target="_blank" rel="noopener" style="color:var(--muted)">Preview site ↗</a>
   </div>
 </header>
 <p class="hint" id="hint"></p>
@@ -67,13 +67,13 @@ let sortBy = "best", items = [], tab = "shown", sel = new Set(), anchor = null, 
 const grid = document.getElementById("grid");
 
 const TOOLS = {
-  shown: [["top", "Move to top", "T"], ["bottom", "Move to bottom", "B"], ["star", "★ Homepage", "S"], ["unstar", "Unstar", "U"],
+  shown: [["top", "Move to top", "T"], ["bottom", "Move to bottom", "B"], ["star", "★ Hero image", "S"], ["unstar", "Unstar", "U"],
           ["hide", "Hide", "H"], ["inbox", "Back to Inbox", "I"], ["dedupe", "Hide repeats in a row", ""]],
-  inbox:  [["show", "Add to Gallery", "A", true], ["star", "★ Add + homepage", "S"], ["hide", "Hide", "H"], ["dedupe", "Keep best of each similar group", ""]],
+  inbox:  [["show", "Add to Gallery", "A", true], ["star", "★ Add as hero image", "S"], ["hide", "Hide", "H"], ["dedupe", "Keep best of each similar group", ""]],
   hidden: [["inbox", "Back to Inbox", "I"], ["show", "Add to Gallery", "A"]],
 };
 const HINTS = {
-  shown: "This is the published order. Drag to rearrange, or select and press <kbd>T</kbd> top · <kbd>B</kbd> bottom · <kbd>S</kbd> homepage star · <kbd>H</kbd> hide. Red badges mark similar shots next to each other.",
+  shown: "This is the published order. Drag to rearrange, or select and press <kbd>T</kbd> top · <kbd>B</kbd> bottom · <kbd>S</kbd> hero image star · <kbd>H</kbd> hide. Red badges mark similar shots next to each other.",
   inbox: "New candidates, grouped so similar shots sit together (coloured underline = same group). Click, <kbd>Shift</kbd>-click or <kbd>Ctrl</kbd>-click to select, then <kbd>A</kbd> add · <kbd>H</kbd> hide. <kbd>Space</kbd> or double-click to view large.",
   hidden: "Hidden photos never appear on the site. Bring any back here.",
 };
@@ -118,7 +118,7 @@ function render() {
     d.draggable = tab === "shown";
     d.title = `${it.name}\n${it.folder}\n${it.date || ""}${it.score != null ? "\nscore " + it.score : ""}`;
     d.innerHTML = `<img loading="lazy" src="/t/${it.k}.jpg" alt="">` +
-      (it.star ? `<span class="star" title="On the homepage">★</span>` : "") +
+      (it.star ? `<span class="star" title="Hero image (the first star is used)">★</span>` : "") +
       (tab === "shown" && runLen[it.k] > 1 ? `<span class="dup" title="Similar shots next to each other">×${runLen[it.k]}</span>` : "") +
       `<div class="meta"><span>${tab === "shown" ? (idx + 1) + "." : ""} ${it.id || ""}</span><span>${(it.date || "").slice(0, 10)}</span></div>`;
     return d;

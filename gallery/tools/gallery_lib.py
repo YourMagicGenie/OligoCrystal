@@ -10,7 +10,11 @@ pillow_heif.register_heif_opener()
 
 ROOT = Path(__file__).resolve().parent.parent
 LOCAL = ROOT / ".local"
-SITE = ROOT / "site"
+SITE = ROOT.parent / "site"     # the one OligoCrystal website; the gallery page is site/gallery.html
+PAGE = SITE / "gallery.html"
+# Built, metadata-free WebP photos. Private to this laptop until
+# tools/publish-images.mjs uploads them to R2; the site serves them at /gallery/a/.
+PUBLISHED = LOCAL / "published"
 CONFIG = LOCAL / "config.json"
 CURATION = LOCAL / "curation.json"
 SCORES = LOCAL / "scores.csv"

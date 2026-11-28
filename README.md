@@ -1,8 +1,8 @@
 # OligoCrystal
 
-Websites for OligoCrystal, a YMG Consulting Services proof of concept: crystal and glass jewelry with a crystalline insert formed from the customer's purified DNA. The repo root is the coming-soon site; [`gallery/`](gallery/README.md) is the Crystal Gallery.
+Websites for OligoCrystal, a YMG Consulting Services proof of concept: crystal and glass jewelry with a crystalline insert formed from the customer's purified DNA. It is one website: the jewelry coming-soon page at `/` and the Crystal Gallery at `/gallery`, curated with the tools in [`gallery/`](gallery/README.md).
 
-Live at <https://oligocrystal.ymgconsultingservices.com/>.
+Live at <https://oligocrystal.ymgconsultingservices.com/>, gallery at <https://oligocrystal.ymgconsultingservices.com/gallery>.
 
 ## What this site is (and is not)
 
@@ -14,20 +14,21 @@ Live at <https://oligocrystal.ymgconsultingservices.com/>.
 
 | Path | Purpose |
 | --- | --- |
-| `site/` | Everything that is served: HTML, CSS, SVG art, `_headers` (CSP and security headers), `robots.txt` |
-| `wrangler.jsonc` | Cloudflare Workers static-assets config with the custom domain; no Worker script, no bindings |
+| `site/` | Everything that is served: HTML, CSS, SVG art, the gallery page (`gallery.html`, `gallery/`), `_headers` (CSP and security headers), `_redirects`, `robots.txt`, `sitemap.xml` |
+| `wrangler.jsonc`, `src/worker.js` | Cloudflare Worker config with the custom domain. Static files, plus a small script that serves the gallery photos from the private R2 bucket `oligocrystal-gallery-images` |
 | `test/` | Node built-in tests for links, headers and content rules |
-| `gallery/` | The OligoCrystal Crystal Gallery, a separate site at <https://crystals.ymgconsultingservices.com/> with its own curator and Worker; see [`gallery/README.md`](gallery/README.md) |
-| `.github/workflows/checks.yml` | Runs both sites' tests on every pull request and on `main` |
+| `gallery/` | The Crystal Gallery's curator, photo build and R2 upload tools, and its tests; see [`gallery/README.md`](gallery/README.md) |
+| `.github/workflows/checks.yml` | Runs the site and gallery tests on every pull request and on `main` |
 
 ## Work on it
 
 Requires Node 22 or later.
 
 ```sh
-npm test                          # node --test, no install needed
-npx wrangler@4.160.0 dev          # local preview on http://localhost:8787
-npx wrangler@4.160.0 deploy       # publish (needs a logged-in Cloudflare account)
+npm install                       # once
+npm test                          # site and gallery checks
+npm run dev                       # local preview on http://localhost:8787 (loads built photos into a local R2 copy)
+npm run deploy                    # tests, upload new gallery photos to R2, publish (needs a logged-in Cloudflare account)
 ```
 
 The Content-Security-Policy is `default-src 'none'` with only same-origin styles, images and fonts. Inline styles and scripts will be blocked; put CSS in `site/styles.css`.

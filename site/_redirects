@@ -1,0 +1,7 @@
+# Paths are case-sensitive, so common spellings of the gallery all land on /gallery.
+/Gallery /gallery 301
+/GALLERY /gallery 301
+/TheGallery /gallery 301
+/thegallery /gallery 301
+/the-gallery /gallery 301
+/The-Gallery /gallery 301
