@@ -97,12 +97,22 @@ def import_candidates(log):
                 inc = any(os.path.normcase(r["path"]).startswith(d) for d in incoming)
                 if inc or (s >= cfg["inbox_threshold"] and plausible(r)):
                     added.append((r["path"], s))
-    log(f"{len(added)} new candidates for the Inbox; making thumbnails…")
+    # Photos tagged in the Content Bank Library skip the microscope test.
+    tagged = lib.library_tagged(cfg)
+    scored = {p for p, _ in added}
+    n_tagged = 0
+    for src in tagged:
+        if src not in cur["items"] and src not in scored:
+            added.append((src, None))
+            n_tagged += 1
+    log(f"{len(added)} new candidates for the Inbox ({n_tagged} tagged in the Library); making thumbnails…")
     new_items = {}
 
     def work(arg):
         src, s = arg
-        item = {"state": "inbox", "star": False, "id": None, "score": round(s, 3)}
+        item = {"state": "inbox", "star": False, "id": None, "score": None if s is None else round(s, 3)}
+        if src in tagged:
+            item["tag"] = tagged[src]
         try:
             ensure_thumb(src, item)
         except Exception:
@@ -127,6 +137,9 @@ def import_candidates(log):
                     pass
         for src, it in new_items.items():
             cur["items"].setdefault(src, it)
+        for src, tag in tagged.items():  # mark scanner finds the owner also tagged
+            if src in cur["items"]:
+                cur["items"][src]["tag"] = tag
         regroup(cur)
         lib.save_curation(cur)
     log(f"Inbox now has {sum(1 for i in cur['items'].values() if i['state'] == 'inbox')} photos.")
@@ -201,7 +214,7 @@ def state_payload():
         p = Path(src)
         out.append({"k": key_of(src), "name": p.name, "folder": str(p.parent), "state": it["state"],
                     "star": bool(it.get("star")), "id": it.get("id"), "score": it.get("score"),
-                    "date": it.get("date"), "group": it.get("group"), "pos": pos.get(src)})
+                    "date": it.get("date"), "group": it.get("group"), "pos": pos.get(src), "tag": it.get("tag")})
     return {"items": out, "job": {"name": JOB["name"], "running": JOB["running"], "log": JOB["log"][-30:]}}
 
 

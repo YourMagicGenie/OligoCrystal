@@ -63,7 +63,7 @@ h1 { font:400 1.15rem Georgia, serif; margin:0 .5rem 0 0; }
 
 <script>
 const H = { "Content-Type": "application/json", "X-Curator": "1" };
-let sortBy = "best", items = [], tab = "shown", sel = new Set(), anchor = null, list = [], viewAt = -1;
+let sortBy = "best", only = "all", items = [], tab = "shown", sel = new Set(), anchor = null, list = [], viewAt = -1;
 const grid = document.getElementById("grid");
 
 const TOOLS = {
@@ -74,7 +74,7 @@ const TOOLS = {
 };
 const HINTS = {
   shown: "This is the published order. Drag to rearrange, or select and press <kbd>T</kbd> top · <kbd>B</kbd> bottom · <kbd>S</kbd> hero image star · <kbd>H</kbd> hide. Red badges mark similar shots next to each other.",
-  inbox: "New candidates, grouped so similar shots sit together (coloured underline = same group). Click, <kbd>Shift</kbd>-click or <kbd>Ctrl</kbd>-click to select, then <kbd>A</kbd> add · <kbd>H</kbd> hide. <kbd>Space</kbd> or double-click to view large.",
+  inbox: "New candidates, grouped so similar shots sit together (coloured underline = same group). Click, <kbd>Shift</kbd>-click or <kbd>Ctrl</kbd>-click to select, then <kbd>A</kbd> add · <kbd>H</kbd> hide. <kbd>Space</kbd> or double-click to view large. ● Lab Life and ◆ Crystals mark photos you tagged in the Content Bank Library.",
   hidden: "Hidden photos never appear on the site. Bring any back here.",
 };
 
@@ -91,7 +91,7 @@ function apply(state) {
 }
 
 function render() {
-  list = items.filter(i => i.state === tab);
+  list = items.filter(i => i.state === tab && (tab === "shown" || only === "all" || (only === "tagged") === !!i.tag));
   if (tab === "shown") list.sort((a, b) => (a.pos ?? 1e9) - (b.pos ?? 1e9));
   else if (sortBy === "date") list.sort((a, b) => (a.group ?? 0) - (b.group ?? 0) || (a.date || "").localeCompare(b.date || ""));
   else {
@@ -116,11 +116,11 @@ function render() {
     d.className = "tile" + (sel.has(it.k) ? " sel" : "") + (tab !== "shown" && runLen[it.k] > 1 ? (flip ? " g-a" : " g-b") : "");
     d.dataset.k = it.k; d.dataset.i = idx; d.tabIndex = 0;
     d.draggable = tab === "shown";
-    d.title = `${it.name}\n${it.folder}\n${it.date || ""}${it.score != null ? "\nscore " + it.score : ""}`;
+    d.title = `${it.name}\n${it.folder}\n${it.date || ""}${it.score != null ? "\nscore " + it.score : ""}${it.tag ? "\nLibrary tag: " + it.tag : ""}`;
     d.innerHTML = `<img loading="lazy" src="/t/${it.k}.jpg" alt="">` +
       (it.star ? `<span class="star" title="Hero image (the first star is used)">★</span>` : "") +
       (tab === "shown" && runLen[it.k] > 1 ? `<span class="dup" title="Similar shots next to each other">×${runLen[it.k]}</span>` : "") +
-      `<div class="meta"><span>${tab === "shown" ? (idx + 1) + "." : ""} ${it.id || ""}</span><span>${(it.date || "").slice(0, 10)}</span></div>`;
+      `<div class="meta"><span>${tab === "shown" ? (idx + 1) + "." : ""} ${it.id || ""}${tab !== "shown" && it.tag ? (it.tag === "Crystals" ? "◆" : "●") : ""}</span><span>${(it.date || "").slice(0, 10)}</span></div>`;
     return d;
   }) : [Object.assign(document.createElement("p"), { className: "empty", textContent: tab === "inbox" ? "Inbox is empty. Scan for new photos, or drop photos into .local/incoming and scan." : "Nothing here yet." })]));
 
@@ -137,7 +137,11 @@ function render() {
     ...(tab === "shown" ? [] : [Object.assign(document.createElement("button"), {
       textContent: sortBy === "best" ? "Sort: best first" : "Sort: by date",
       title: "Switch between most crystal-like first and date order",
-      onclick: () => { sortBy = sortBy === "best" ? "date" : "best"; render(); scrollTo(0, 0); } })]));
+      onclick: () => { sortBy = sortBy === "best" ? "date" : "best"; render(); scrollTo(0, 0); } }),
+    Object.assign(document.createElement("button"), {
+      textContent: { all: "Show: all", tagged: "Show: Library tags", scanner: "Show: scanner finds" }[only],
+      title: "Lab Life and Crystals photos tagged in the Content Bank Library, the scanner's microscope finds, or both",
+      onclick: () => { only = { all: "tagged", tagged: "scanner", scanner: "all" }[only]; render(); scrollTo(0, 0); } })]));
   document.getElementById("hint").innerHTML = HINTS[tab];
 }
 
