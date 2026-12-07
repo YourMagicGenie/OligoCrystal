@@ -65,10 +65,15 @@ if (!existsSync(cli)) {
 }
 
 function wrangler(...args) {
-  const r = spawnSync(process.execPath, [cli, "r2", "object", ...args, `--${target}`], { cwd: repo, stdio: ["ignore", "pipe", "pipe"], encoding: "utf8" });
-  if (r.status !== 0) {
-    console.error(r.stdout + r.stderr);
-    throw new Error(`wrangler r2 object ${args[0]} failed`);
+  // Brief network errors ("fetch failed") are common on a long upload: retry a few times.
+  for (let attempt = 1; ; attempt++) {
+    const r = spawnSync(process.execPath, [cli, "r2", "object", ...args, `--${target}`], { cwd: repo, stdio: ["ignore", "pipe", "pipe"], encoding: "utf8" });
+    if (r.status === 0) return;
+    if (attempt >= 5) {
+      console.error(r.stdout + r.stderr);
+      throw new Error(`wrangler r2 object ${args[0]} failed`);
+    }
+    Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 5000 * attempt);
   }
 }
 
