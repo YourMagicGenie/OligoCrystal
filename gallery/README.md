@@ -8,7 +8,7 @@ Art-first gallery of the founder's microscope photographs of DNA crystals, part 
 
 ## Curating
 
-Double-click **`Curate.cmd`** (the first run sets up Python packages). The curator opens at http://127.0.0.1:8761/ .
+Double-click **`Curate.cmd`** (the first run sets up Python packages). The curator opens at http://127.0.0.1:8761/ and keeps running in the background, with no window, until you restart or sign out; double-click again to reopen the page. Its log is `.local/curator.log`. If the photo drive is unplugged, it shows the saved thumbnails and says so.
 
 | Tab | What it is |
 |---|---|
@@ -20,7 +20,7 @@ Selecting: click, `Shift`-click for a range, `Ctrl`-click to add one, `Ctrl+A` f
 
 **Scan for new photos** looks through the photo libraries for new microscope shots; photos already scanned are skipped, so it's quick after the first time. Anything you put in `.local/incoming/` goes straight to the Inbox. So does every photo tagged **Lab Life** or **Crystals** in the Social Media Content Bank Library (`library_csv` and `library_tags` in the config): those skip the microscope test and are marked ● Lab Life or ◆ Crystals; **Show:** in the Inbox switches between all, Library tags and scanner finds. Videos are left out, since the gallery shows photos only. HEIC photos work throughout (`pillow-heif`). Libraries, folders to skip, incoming folders, the Library list and the Inbox threshold are in `.local/config.json`.
 
-**Publish to site** rebuilds the gallery page from the Gallery order, writes any new photos to `.local/published/`, and runs the gallery checks. **Preview site** shows the result at http://127.0.0.1:8762/gallery . Nothing is online until you deploy.
+**Build site (local)** rebuilds the gallery page from the Gallery order, writes any new photos to `.local/published/`, and runs the gallery checks. **Preview site** shows the result at http://127.0.0.1:8762/gallery . Nothing is online until you deploy.
 
 ## Deploying
 

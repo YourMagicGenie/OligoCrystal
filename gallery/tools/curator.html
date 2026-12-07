@@ -52,10 +52,11 @@ h1 { font:400 1.15rem Georgia, serif; margin:0 .5rem 0 0; }
   <div class="tools" id="tools"></div>
   <div class="jobs">
     <button id="scan" title="Look for new photos in your libraries and the incoming folder">Scan for new photos</button>
-    <button id="publish" title="Rebuild the site from the Gallery order">Publish to site</button>
+    <button id="publish" title="Rebuild the site on this computer from the Gallery order. Nothing goes online until npm run deploy.">Build site (local)</button>
     <a id="preview" href="http://127.0.0.1:8762/gallery" target="_blank" rel="noopener" style="color:var(--muted)">Preview site ↗</a>
   </div>
 </header>
+<p class="hint" id="offline" hidden style="color:#e0a040"></p>
 <p class="hint" id="hint"></p>
 <pre id="log" aria-live="polite"></pre>
 <main class="grid" id="grid"></main>
@@ -78,11 +79,24 @@ const HINTS = {
   hidden: "Hidden photos never appear on the site. Bring any back here.",
 };
 
-async function load() { apply(await (await fetch("/api/state")).json()); }
+document.addEventListener("visibilitychange", () => { if (!document.hidden) load(); }); // coming back after a break
+async function load() {
+  let r;
+  try { r = await fetch("/api/state"); } catch {
+    document.getElementById("offline").hidden = false;
+    document.getElementById("offline").textContent = "The curator has stopped. Double-click Curate.cmd to start it again; your choices are saved.";
+    return;
+  }
+  apply(await r.json());
+}
 
 function apply(state) {
   items = state.items;
   for (const t of ["shown", "inbox", "hidden"]) document.getElementById("n-" + t).textContent = items.filter(i => i.state === t).length.toLocaleString();
+  const off = document.getElementById("offline"), drives = state.offline || [];
+  off.hidden = !drives.length;
+  off.textContent = drives.length ? `Photo drive ${drives.join(", ")} is not connected: showing saved thumbnails. ` +
+    "Plug it in for full-size views and before adding new photos to the site." : "";
   const log = document.getElementById("log");
   if (state.job.name) { log.classList.add("on"); log.textContent = state.job.log.join("\n"); log.scrollTop = 1e9; }
   for (const b of ["scan", "publish"]) document.getElementById(b).disabled = state.job.running;
@@ -148,7 +162,9 @@ function render() {
 async function change(action, keys) {
   if (!keys.length) return;
   if (action === "show" || action === "star") keys = list.filter(i => keys.includes(i.k)).map(i => i.k); // keep on-screen order
-  const r = await fetch("/api/change", { method: "POST", headers: H, body: JSON.stringify({ action, keys }) });
+  let r;
+  try { r = await fetch("/api/change", { method: "POST", headers: H, body: JSON.stringify({ action, keys }) }); }
+  catch { alert("Not saved: the curator has stopped. Double-click Curate.cmd, then do this again."); return load(); }
   if (["hide", "inbox", "show"].includes(action) || (action === "star" && tab !== "shown")) sel.clear();
   apply(await r.json());
 }
