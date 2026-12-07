@@ -193,13 +193,20 @@ def job_publish(log):
     log("Building the site from the Gallery order…")
     p = subprocess.run([sys.executable, "-I", str(HERE / "build_gallery.py")],
                        cwd=lib.ROOT, capture_output=True, text=True, encoding="utf-8")
-    for line in (p.stdout + p.stderr).strip().splitlines()[-15:]:
+    lines = (p.stdout + p.stderr).strip().splitlines()
+    skipped = [ln for ln in lines if ln.startswith("missing source")]
+    for line in [ln for ln in lines if ln not in skipped][-15:]:
         log(line)
+    if skipped:
+        log(f"WARNING: {len(skipped)} new photos were left out because their drive is not connected. "
+            "Plug it in and build again to include them.")
     if p.returncode:
         raise RuntimeError("build failed")
-    t = subprocess.run(["node", "--test", "test/site.test.mjs"], cwd=lib.ROOT, capture_output=True, text=True)
+    t = subprocess.run(["node", "--test", "test/site.test.mjs"], cwd=lib.ROOT, capture_output=True, text=True,
+                       creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
     log("Site checks passed." if t.returncode == 0 else "Site checks FAILED: " + t.stdout[-400:])
-    log("Preview it with Preview site; nothing is online until you run npm run deploy at the repo root.")
+    log("Built on this computer only. Check it with Preview site. It goes online only when you run "
+        "npm run deploy at the repo root (or ask Claude to).")
 
 
 # ---------- HTTP ----------
@@ -215,7 +222,10 @@ def state_payload():
         out.append({"k": key_of(src), "name": p.name, "folder": str(p.parent), "state": it["state"],
                     "star": bool(it.get("star")), "id": it.get("id"), "score": it.get("score"),
                     "date": it.get("date"), "group": it.get("group"), "pos": pos.get(src), "tag": it.get("tag")})
-    return {"items": out, "job": {"name": JOB["name"], "running": JOB["running"], "log": JOB["log"][-30:]}}
+    roots = {Path(s).anchor for s in cur["items"]}
+    offline = sorted(r for r in roots if r and not os.path.exists(r))
+    return {"items": out, "offline": offline,
+            "job": {"name": JOB["name"], "running": JOB["running"], "log": JOB["log"][-30:]}}
 
 
 def apply_changes(body):
@@ -289,7 +299,18 @@ class Handler(BaseHTTPRequestHandler):
             with LOCK:
                 cur = lib.load_curation()
             src = next((s for s in cur["items"] if key_of(s) == k), None)  # only listed photos
-            if not src or not os.path.exists(src):
+            if not src:
+                return self.send(404)
+            thumb = lib.THUMBS / f"{k}.jpg"
+            if not os.path.exists(src):
+                # Photo drive unplugged: fall back to what is saved on this computer,
+                # the built full-size photo if it was published, else the thumbnail.
+                cid = cur["items"][src].get("id")
+                full = lib.PUBLISHED / "f" / f"{cid}.webp" if cid else None
+                if path.startswith("/v/") and full and full.exists():
+                    return self.send(200, full.read_bytes(), "image/webp")
+                if thumb.exists():
+                    return self.send(200, thumb.read_bytes(), "image/jpeg")
                 return self.send(404)
             try:
                 if path.startswith("/t/"):
@@ -354,11 +375,23 @@ def preview_server():
 
 
 if __name__ == "__main__":
-    lib.config()
-    preview_server()
-    srv = Server(("127.0.0.1", PORT), Handler)
     url = f"http://127.0.0.1:{PORT}/"
-    print(f"Curator running at {url}  (close this window to stop)", flush=True)
+    if sys.stdout is None:
+        # Started windowless (pythonw, from Curate.cmd): there is no console
+        # window to close by accident or freeze by clicking into it. Output
+        # goes to a log file instead.
+        lib.LOCAL.mkdir(parents=True, exist_ok=True)
+        sys.stdout = sys.stderr = open(lib.LOCAL / "curator.log", "a", encoding="utf-8", buffering=1)
+    lib.config()
+    try:
+        srv = Server(("127.0.0.1", PORT), Handler)
+    except OSError:
+        # Already running (Curate.cmd double-clicked again): just open it.
+        if "--no-browser" not in sys.argv:
+            webbrowser.open(url)
+        sys.exit(0)
+    preview_server()
+    print(f"{time.strftime('%Y-%m-%d %H:%M:%S')}  Curator running at {url}", flush=True)
     if "--no-browser" not in sys.argv:
         webbrowser.open(url)
     srv.serve_forever()
