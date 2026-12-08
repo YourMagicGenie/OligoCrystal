@@ -22,6 +22,8 @@ Selecting: click, `Shift`-click for a range, `Ctrl`-click to add one, `Ctrl+A` f
 
 **Build site (local)** rebuilds the gallery page from the Gallery order, writes any new photos to `.local/published/`, and runs the gallery checks. **Preview site** shows the result at http://127.0.0.1:8762/gallery . Nothing is online until you deploy.
 
+Catalogue numbers (`OC-####`) stay the same when you rearrange; new crystals get the next free number. To renumber the whole Gallery OC-0001, OC-0002, ... in its current order, run `.venv\Scripts\python.exe -I tools\build_gallery.py --renumber` from this folder, then deploy. Hidden crystals lose their numbers and get a new one if they come back.
+
 ## Deploying
 
 From the repo root: `npm install` once, then `npm run deploy`. It runs the tests, then `tools/publish-images.mjs --remote` uploads only new or changed photos to R2 and deletes photos dropped from the Gallery, then `wrangler deploy` publishes the pages.

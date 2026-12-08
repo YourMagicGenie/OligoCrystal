@@ -12,10 +12,17 @@ The photos go online only when tools/publish-images.mjs uploads them to R2
 The wall follows the Gallery order exactly; the first starred crystal is the
 hero image at the top of the page. The home page shows the top SHOWCASE
 crystals: starred ones first, then the rest in Gallery order. Re-encoding to WebP drops all EXIF/GPS
-metadata, so no location or device data is published. Catalogue numbers are
-permanent: once a photo has one it keeps it.
+metadata, so no location or device data is published. Catalogue numbers stay
+put between builds: once a photo has one it keeps it, and new crystals get the
+next free number.
 
-Usage: python -I tools/build_gallery.py
+--renumber renumbers the whole Gallery OC-0001, OC-0002, ... in its current
+order (owner's choice, 2026-12-08), renaming the built photos instead of
+re-encoding them. Hidden crystals lose their numbers; one brought back later
+gets the next free number. Run it only when the owner asks: numbers that were
+online before point at different crystals afterwards.
+
+Usage: python -I tools/build_gallery.py [--renumber]
 """
 import html, os, re, sys
 from datetime import datetime
@@ -83,6 +90,33 @@ def year_of(it, src):
     return datetime.fromtimestamp(os.path.getmtime(src)).year
 
 
+def renumber(cur, shown):
+    """Number the Gallery OC-0001... in its order; move built photos to their new names."""
+    new = {s: f"OC-{i:04d}" for i, s in enumerate(shown, 1)}
+    moves = []  # (old id, new id) for built photos that change name
+    for s, it in cur["items"].items():
+        old = it.get("id")
+        if s in new:
+            if old and old != new[s]:
+                moves.append((old, new[s]))
+            it["id"] = new[s]
+        elif old:
+            it["id"] = None  # hidden: renumbered if it comes back
+    # Two steps, through temporary names, so no rename overwrites a photo still to move.
+    for d in ("t", "f"):
+        staged = []
+        for old, nid in moves:
+            src = OUT / d / f"{old}.webp"
+            if src.exists():
+                tmp = src.with_name(f"renumber-{nid}.webp")
+                src.replace(tmp)
+                staged.append((tmp, OUT / d / f"{nid}.webp"))
+        for tmp, dest in staged:
+            tmp.replace(dest)
+    lib.save_curation(cur)
+    print(f"renumbered {len(shown)} crystals OC-0001 to OC-{len(shown):04d} in Gallery order ({len(moves)} changed)")
+
+
 def main():
     old = lib.ROOT / "site" / "a"  # where photos were built before the sites were combined
     if old.is_dir() and not OUT.exists():
@@ -93,6 +127,9 @@ def main():
     shown = [s for s in cur["order"] if cur["items"].get(s, {}).get("state") == "shown"]
     if not shown:
         sys.exit("The Gallery is empty: add crystals in the curator first.")
+
+    if "--renumber" in sys.argv:
+        renumber(cur, shown)
 
     # New catalogue numbers, oldest photo first, after the highest one ever issued.
     issued = [int(it["id"][3:]) for it in cur["items"].values() if it.get("id")]
