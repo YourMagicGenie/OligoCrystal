@@ -59,6 +59,11 @@ test("every local link and image resolves", () => {
       const path = ref.split("#")[0];
       if (!path) continue;
       // Films are served from R2 by src/worker.js, not from site/.
+      // Crystal Gallery photos are served from R2 too (checked in gallery/test/).
+      if (path.startsWith("/gallery/a/")) {
+        assert.match(path, /^\/gallery\/a\/[tf]\/OC-\d{4,}\.webp$/, `${f} -> ${ref}`);
+        continue;
+      }
       if (path.startsWith("/films/")) {
         assert.match(path, FILM, `${f} -> ${ref} is not a path the Worker serves`);
         continue;

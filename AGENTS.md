@@ -4,7 +4,7 @@ This repository holds the one OligoCrystal website, https://oligocrystal.ymgcons
 
 | Path | What it is |
 |---|---|
-| `/` (`site/index.html`) | Jewelry coming-soon page |
+| `/` (`site/index.html`) | Jewelry coming-soon page. It opens with the top 12 Gallery crystals (starred first, then Gallery order), which `gallery/tools/build_gallery.py` writes between the `showcase` markers. |
 | `/gallery` (`site/gallery.html`, `site/gallery/`) | **The Crystal Gallery**: an art-first gallery of the founder's microscope photographs of DNA crystals, used to impress investors and jewelry buyers. "The Gallery" is the first link in the top bar on every page (owner's choice, 2026-11-28). Curated locally with `gallery/Curate.cmd`; tools and tests in `gallery/`. |
 
 Paths are lowercase; `site/_redirects` sends other spellings to `/gallery`. Gallery photos are served from the private R2 bucket `oligocrystal-gallery-images` by `src/worker.js` (only `/gallery/a/*` runs the Worker). `npm run deploy` from the root runs both test suites, uploads new photos and deploys. CI runs both test suites.

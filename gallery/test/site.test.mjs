@@ -94,6 +94,19 @@ test("gallery counts match the wall", () => {
   for (const c of counts) assert.equal(c, tiles);
 });
 
+test("the home page shows the top 5–20 crystals first, kept distinct from the jewelry", () => {
+  const home = read("index.html");
+  const show = home.match(/<!-- showcase:start -->([\s\S]*?)<!-- showcase:end -->/)[1];
+  const tiles = [...show.matchAll(/<img src="(\/gallery\/a\/t\/OC-\d{4,}\.webp)"/g)].map((m) => m[1]);
+  assert.ok(tiles.length >= 5 && tiles.length <= 20, `${tiles.length} crystals`);
+  for (const t of tiles) assert.ok(page.includes(`src="${t}"`), `${t} is not on the gallery wall`);
+  assert.ok(home.indexOf("showcase:start") < home.indexOf('id="pieces"'), "showcase comes before the jewelry");
+  const wall = (page.match(/<li data-colour=/g) || []).length;
+  assert.match(home, new RegExp(`<span class="count">${wall.toLocaleString("en-US")}</span>`));
+  const fig = home.match(/<figure class="showcase">[\s\S]*?<\/figure>/)[0];
+  assert.match(fig, /different, salt-based crystalline material/);
+});
+
 // Built photos live only on the curating laptop (git-ignored), so these run
 // there before every upload and are skipped in CI.
 const built = existsSync(published) || "photos not built on this computer";
