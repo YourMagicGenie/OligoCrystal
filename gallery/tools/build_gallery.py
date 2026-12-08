@@ -157,16 +157,24 @@ def year_of(it, src):
 def renumber(cur, shown):
     """Number the Gallery OC-0001... in its order; move built photos to their new names."""
     new = {s: f"OC-{i:04d}" for i, s in enumerate(shown, 1)}
+    stationary = set()
     moves = []  # (old id, new id) for built photos that change name
     for s, it in cur["items"].items():
         old = it.get("id")
         if s in new:
             if old and old != new[s]:
                 moves.append((old, new[s]))
+            if old == new[s]:
+                stationary.add(old)
+            if not old:
+                it.pop("pub", None)
             it["id"] = new[s]
         elif old:
             it["id"] = None  # hidden: renumbered if it comes back
     # Two steps, through temporary names, so no rename overwrites a photo still to move.
+    # Clear abandoned destinations before restoring staged assets. Otherwise a
+    # newly numbered item can inherit a hidden item’s old files.
+    destinations = set(new.values())
     for d, ext in KINDS.items():
         staged = []
         for old, nid in moves:
@@ -175,6 +183,8 @@ def renumber(cur, shown):
                 tmp = src.with_name(f"renumber-{nid}{ext}")
                 src.replace(tmp)
                 staged.append((tmp, OUT / d / f"{nid}{ext}"))
+        for cid in destinations - stationary:
+            (OUT / d / f"{cid}{ext}").unlink(missing_ok=True)
         for tmp, dest in staged:
             tmp.replace(dest)
     lib.save_curation(cur)
