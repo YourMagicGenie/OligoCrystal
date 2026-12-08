@@ -3,7 +3,8 @@
 // Everything is static files from site/, except two kinds of media kept in
 // private R2 buckets and served here on this same domain, so the site stays
 // first-party:
-//   - the Crystal Gallery's photos, /gallery/a/t|f/OC-####.webp
+//   - the Crystal Gallery's photos, /gallery/a/t|f/OC-####.webp, and its
+//     videos, /gallery/a/l|v/OC-####.mp4 (wall loop | full clip)
 //     (bucket GALLERY, uploaded by gallery/tools/publish-images.mjs)
 //   - the concept films and their posters, /films/<name>.mp4|webm|webp
 //     (bucket FILMS, uploaded by films/publish-films.mjs)
@@ -11,6 +12,7 @@
 // nothing is logged or stored.
 
 const PHOTO = /^\/gallery\/a\/([tf])\/(OC-\d{4,})\.webp$/;
+export const CLIP = /^\/gallery\/a\/([lv])\/(OC-\d{4,})\.mp4$/;
 export const FILM = /^\/films\/(formation|necklace|earrings)\.(mp4|webm|webp)$/;
 const FILM_TYPES = { mp4: "video/mp4", webm: "video/webm", webp: "image/webp" };
 
@@ -44,8 +46,8 @@ async function photo(request, env, key) {
 
 // Video players (Safari above all) fetch films in byte ranges, so this answers
 // Range requests with 206 Partial Content.
-async function film(request, env, key, type) {
-  const meta = await env.FILMS.head(key);
+async function film(request, bucket, key, type) {
+  const meta = await bucket.head(key);
   if (!meta) return null;
   const headers = baseHeaders(type, meta);
   headers.set("Accept-Ranges", "bytes");
@@ -63,12 +65,12 @@ async function film(request, env, key, type) {
     return new Response(null, { headers });
   }
   if (!range) {
-    const object = await env.FILMS.get(key);
+    const object = await bucket.get(key);
     if (!object) return null;
     headers.set("Content-Length", String(size));
     return new Response(object.body, { headers });
   }
-  const object = await env.FILMS.get(key, { range });
+  const object = await bucket.get(key, { range });
   if (!object) return null;
   headers.set("Content-Range", `bytes ${range.offset}-${range.offset + range.length - 1}/${size}`);
   headers.set("Content-Length", String(range.length));
@@ -102,7 +104,9 @@ export default {
       const p = path.match(PHOTO);
       if (p) response = await photo(request, env, `${p[1]}/${p[2]}.webp`);
       const f = path.match(FILM);
-      if (f) response = await film(request, env, `${f[1]}.${f[2]}`, FILM_TYPES[f[2]]);
+      if (f) response = await film(request, env.FILMS, `${f[1]}.${f[2]}`, FILM_TYPES[f[2]]);
+      const c = path.match(CLIP);
+      if (c) response = await film(request, env.GALLERY, `${c[1]}/${c[2]}.mp4`, "video/mp4");
       if (response) return response;
     }
     // Anything else, including missing media, falls through to the static

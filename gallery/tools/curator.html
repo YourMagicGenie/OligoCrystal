@@ -28,6 +28,7 @@ h1 { font:400 1.15rem Georgia, serif; margin:0 .5rem 0 0; }
 .tile img { display:block; width:100%; aspect-ratio:1; object-fit:cover; border-radius:50%; background:#000; pointer-events:none; }
 .tile .meta { display:flex; justify-content:space-between; gap:.25rem; margin-top:4px; font:11px ui-monospace, Consolas, monospace; color:var(--muted); }
 .tile .star { position:absolute; top:4px; left:8px; color:var(--accent); font-size:18px; text-shadow:0 0 4px #000; }
+.tile .vid { position:absolute; top:calc(6px + 38%); left:50%; transform:translateX(-50%); background:rgba(0,0,0,.65); color:#fff; border-radius:999px; font:600 11px system-ui; padding:2px 8px; pointer-events:none; }
 .tile .dup { position:absolute; top:4px; right:6px; background:var(--bad); color:#111; border-radius:999px; font:600 11px system-ui; padding:1px 6px; }
 .tile.sel { border-color:var(--sel); background:#1b2433; }
 .tile.g-a { box-shadow: inset 0 -4px 0 #7b5cd6; }
@@ -37,7 +38,7 @@ h1 { font:400 1.15rem Georgia, serif; margin:0 .5rem 0 0; }
 .empty { padding:3rem 1rem; color:var(--muted); text-align:center; }
 #viewer { position:fixed; inset:0; z-index:10; display:none; background:rgba(0,0,0,.94); align-items:center; justify-content:center; flex-direction:column; gap:.5rem; }
 #viewer.on { display:flex; }
-#viewer img { max-width:94vw; max-height:84vh; object-fit:contain; }
+#viewer img, #viewer video { max-width:94vw; max-height:84vh; object-fit:contain; }
 #viewer .cap { color:var(--muted); font:12px ui-monospace, monospace; text-align:center; }
 </style>
 </head>
@@ -60,7 +61,7 @@ h1 { font:400 1.15rem Georgia, serif; margin:0 .5rem 0 0; }
 <p class="hint" id="hint"></p>
 <pre id="log" aria-live="polite"></pre>
 <main class="grid" id="grid"></main>
-<div id="viewer" role="dialog" aria-label="Photo"><img id="v-img" alt=""><div class="cap" id="v-cap"></div></div>
+<div id="viewer" role="dialog" aria-label="Photo"><img id="v-img" alt=""><video id="v-vid" muted loop playsinline controls hidden></video><div class="cap" id="v-cap"></div></div>
 
 <script>
 const H = { "Content-Type": "application/json", "X-Curator": "1" };
@@ -75,8 +76,8 @@ const TOOLS = {
 };
 const HINTS = {
   shown: "This is the published order. Drag to rearrange, or select and press <kbd>T</kbd> top · <kbd>B</kbd> bottom · <kbd>S</kbd> hero image star · <kbd>H</kbd> hide. Red badges mark similar shots next to each other.",
-  inbox: "New candidates, grouped so similar shots sit together (coloured underline = same group). Click, <kbd>Shift</kbd>-click or <kbd>Ctrl</kbd>-click to select, then <kbd>A</kbd> add · <kbd>H</kbd> hide. <kbd>Space</kbd> or double-click to view large. ● Lab Life and ◆ Crystals mark photos you tagged in the Content Bank Library.",
-  hidden: "Hidden photos never appear on the site. Bring any back here.",
+  inbox: "New candidates, grouped so similar shots sit together (coloured underline = same group). Click, <kbd>Shift</kbd>-click or <kbd>Ctrl</kbd>-click to select, then <kbd>A</kbd> add · <kbd>H</kbd> hide. <kbd>Space</kbd> or double-click to view large (videos play there). ▶ marks a video. ● Lab Life and ◆ Crystals mark photos you tagged in the Content Bank Library.",
+  hidden: "Hidden photos and videos never appear on the site. Bring any back here.",
 };
 
 document.addEventListener("visibilitychange", () => { if (!document.hidden) load(); }); // coming back after a break
@@ -132,6 +133,7 @@ function render() {
     d.draggable = tab === "shown";
     d.title = `${it.name}\n${it.folder}\n${it.date || ""}${it.score != null ? "\nscore " + it.score : ""}${it.tag ? "\nLibrary tag: " + it.tag : ""}`;
     d.innerHTML = `<img loading="lazy" src="/t/${it.k}.jpg" alt="">` +
+      (it.video ? `<span class="vid">▶ ${Math.round(it.dur || 0)}s</span>` : "") +
       (it.star ? `<span class="star" title="Hero image (the first star is used)">★</span>` : "") +
       (tab === "shown" && runLen[it.k] > 1 ? `<span class="dup" title="Similar shots next to each other">×${runLen[it.k]}</span>` : "") +
       `<div class="meta"><span>${tab === "shown" ? (idx + 1) + "." : ""} ${it.id || ""}${tab !== "shown" && it.tag ? (it.tag === "Crystals" ? "◆" : "●") : ""}</span><span>${(it.date || "").slice(0, 10)}</span></div>`;
@@ -232,17 +234,21 @@ grid.addEventListener("drop", e => {
 const viewer = document.getElementById("viewer");
 function view(i) {
   viewAt = (i + list.length) % list.length; const it = list[viewAt];
-  document.getElementById("v-img").src = `/v/${it.k}.jpg`;
+  const img = document.getElementById("v-img"), vid = document.getElementById("v-vid");
+  img.hidden = it.video; vid.hidden = !it.video;
+  if (it.video) { img.removeAttribute("src"); vid.poster = `/t/${it.k}.jpg`; vid.src = `/m/${it.k}.mp4`; vid.play().catch(() => {}); }
+  else { vid.pause(); vid.removeAttribute("src"); img.src = `/v/${it.k}.jpg`; }
   document.getElementById("v-cap").textContent = `${it.id || ""}  ${it.date || ""}  ${it.name}  —  ←/→ browse · A add · H hide · S star · Esc close`;
   viewer.classList.add("on");
 }
-viewer.addEventListener("click", () => viewer.classList.remove("on"));
+function closeView() { viewer.classList.remove("on"); const v = document.getElementById("v-vid"); v.pause(); v.removeAttribute("src"); }
+viewer.addEventListener("click", e => { if (e.target.id !== "v-vid") closeView(); });
 
 document.addEventListener("keydown", e => {
   if (e.target.matches("input, textarea")) return;
   const k = e.key.toLowerCase();
   if (viewer.classList.contains("on")) {
-    if (k === "escape") return viewer.classList.remove("on");
+    if (k === "escape") return closeView();
     if (k === "arrowright") return view(viewAt + 1);
     if (k === "arrowleft") return view(viewAt - 1);
     const map = { a: "show", h: "hide", s: "star" };
