@@ -3,6 +3,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync, existsSync } from "node:fs";
+import { mp4Problems } from "../tools/mp4-check.mjs";
 
 const site = new URL("../../site/", import.meta.url);
 const published = new URL("../.local/published/", import.meta.url);
@@ -50,10 +51,21 @@ test("every local link resolves (photos are served from R2, checked below)", () 
   }
 });
 
-test("photo addresses are only catalogue-numbered WebP files", () => {
-  for (const [, ref] of page.matchAll(/(?:href|src)="(\/gallery\/a\/[^"]+)"/g)) {
-    assert.match(ref, /^\/gallery\/a\/[tf]\/OC-\d{4,}\.webp$/, ref);
+test("photo and video addresses are only catalogue-numbered WebP and MP4 files", () => {
+  for (const [, ref] of page.matchAll(/(?:href|src|data-poster|data-loop)="(\/gallery\/a\/[^"]+)"/g)) {
+    assert.match(ref, /^\/gallery\/a\/([tf]\/OC-\d{4,}\.webp|[lv]\/OC-\d{4,}\.mp4)$/, ref);
   }
+});
+
+test("every video tile has its poster, loop and clip, and the viewer plays silently inline", () => {
+  for (const [li, id] of page.matchAll(/<li [^>]*class="video"><a href="\/gallery\/a\/v\/(OC-\d{4,})\.mp4"[^>]*>/g)) {
+    assert.ok(li.includes(`data-poster="/gallery/a/f/${id}.webp"`), id);
+    assert.ok(li.includes(`data-loop="/gallery/a/l/${id}.mp4"`), id);
+  }
+  const v = page.match(/<video [^>]*id="viewer-video"[^>]*>/)[0];
+  for (const a of ["muted", "playsinline", "controls"]) assert.match(v, new RegExp(`\\s${a}[\\s>]`), a);
+  assert.doesNotMatch(v, /autoplay/);
+  assert.match(js, /prefers-reduced-motion/);
 });
 
 test("The Gallery is the first link in both top bars", () => {
@@ -107,13 +119,41 @@ test("the home page shows the top 5–20 crystals first, kept distinct from the 
   assert.match(fig, /different, salt-based crystalline material/);
 });
 
+test("the video check refuses sound, location and slow-start files", () => {
+  const box = (type, ...parts) => {
+    const body = Buffer.concat(parts.map((p) => (typeof p === "string" ? Buffer.from(p, "latin1") : p)));
+    const head = Buffer.alloc(8);
+    head.writeUInt32BE(8 + body.length);
+    head.write(type, 4, "latin1");
+    return Buffer.concat([head, body]);
+  };
+  const hdlr = (kind) => box("hdlr", Buffer.alloc(8), kind, Buffer.alloc(12));
+  const mdat = box("mdat", Buffer.alloc(16));
+  const clean = Buffer.concat([box("ftyp", "isom"), box("moov", box("trak", hdlr("vide"))), mdat]);
+  assert.deepEqual(mp4Problems(clean), []);
+  assert.deepEqual(mp4Problems(Buffer.concat([box("moov", box("trak", hdlr("soun"))), mdat])), ["has a sound track"]);
+  assert.match(mp4Problems(Buffer.concat([box("moov", box("udta", "©xyz+45.0+009.0/")), mdat])).join(), /location/);
+  assert.match(mp4Problems(Buffer.concat([mdat, box("moov", hdlr("vide"))])).join(), /moov after mdat/);
+  assert.deepEqual(mp4Problems(Buffer.from("not a video")), ["not an MP4 (no moov box)"]);
+});
+
 // Built photos live only on the curating laptop (git-ignored), so these run
 // there before every upload and are skipped in CI.
 const built = existsSync(published) || "photos not built on this computer";
 
 test("every photo the page uses is built here", { skip: built !== true && built }, () => {
-  for (const [, key] of page.matchAll(/\/gallery\/a\/([tf]\/OC-\d{4,}\.webp)/g)) {
+  for (const [, key] of page.matchAll(/\/gallery\/a\/([tf]\/OC-\d{4,}\.webp|[lv]\/OC-\d{4,}\.mp4)/g)) {
     assert.ok(existsSync(new URL(key, published)), key);
+  }
+});
+
+test("built videos carry no sound, location or device metadata", { skip: built !== true && built }, () => {
+  for (const d of ["l/", "v/"]) {
+    const dir = new URL(d, published);
+    if (!existsSync(dir)) continue;
+    for (const f of readdirSync(dir)) {
+      assert.deepEqual(mp4Problems(readFileSync(new URL(f, dir))), [], `${d}${f}`);
+    }
   }
 });
 

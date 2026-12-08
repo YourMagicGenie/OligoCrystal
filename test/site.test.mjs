@@ -61,7 +61,7 @@ test("every local link and image resolves", () => {
       // Films are served from R2 by src/worker.js, not from site/.
       // Crystal Gallery photos are served from R2 too (checked in gallery/test/).
       if (path.startsWith("/gallery/a/")) {
-        assert.match(path, /^\/gallery\/a\/[tf]\/OC-\d{4,}\.webp$/, `${f} -> ${ref}`);
+        assert.match(path, /^\/gallery\/a\/([tf]\/OC-\d{4,}\.webp|[lv]\/OC-\d{4,}\.mp4)$/, `${f} -> ${ref}`);
         continue;
       }
       if (path.startsWith("/films/")) {
@@ -170,7 +170,7 @@ function fakeBucket(objects) {
 }
 const env = {
   FILMS: fakeBucket({ "necklace.mp4": new Uint8Array(100).map((_, i) => i) }),
-  GALLERY: fakeBucket({}),
+  GALLERY: fakeBucket({ "v/OC-0007.mp4": new Uint8Array(50).map((_, i) => i) }),
   ASSETS: { fetch: async () => new Response("static", { status: 404 }) },
 };
 const get = (path, headers = {}, method = "GET") =>
@@ -201,8 +201,20 @@ test("Worker streams films from R2 with byte ranges", async () => {
   assert.equal(r.headers.get("Content-Length"), "100");
 });
 
+test("Worker streams Gallery videos from R2 with byte ranges", async () => {
+  let r = await get("/gallery/a/v/OC-0007.mp4");
+  assert.equal(r.status, 200);
+  assert.equal(r.headers.get("Content-Type"), "video/mp4");
+  assert.equal(r.headers.get("Accept-Ranges"), "bytes");
+  assert.equal(r.headers.get("Cross-Origin-Resource-Policy"), "same-origin");
+  r = await get("/gallery/a/v/OC-0007.mp4", { Range: "bytes=40-" });
+  assert.equal(r.status, 206);
+  assert.equal(r.headers.get("Content-Range"), "bytes 40-49/50");
+});
+
 test("Worker falls through to the static site for anything else", async () => {
-  for (const path of ["/films/earrings.mp4", "/films/other.mp4", "/films/necklace.mov", "/films/../index.html"]) {
+  for (const path of ["/films/earrings.mp4", "/films/other.mp4", "/films/necklace.mov", "/films/../index.html",
+    "/gallery/a/l/OC-0007.mp4", "/gallery/a/v/OC-0007.mov", "/gallery/a/x/OC-0007.mp4", "/gallery/a/v/../t/OC-0007.webp"]) {
     assert.equal(await (await get(path)).text(), "static", path);
   }
   assert.deepEqual(parseRange("bytes=0-0", 5), { offset: 0, length: 1 });

@@ -1,5 +1,6 @@
 """Shared helpers for the scanner, the curator and the site build."""
-import csv, json, os
+import csv, io, json, os, shutil, subprocess
+from datetime import datetime
 from pathlib import Path
 
 import numpy as np
@@ -20,7 +21,63 @@ CURATION = LOCAL / "curation.json"
 SCORES = LOCAL / "scores.csv"
 THUMBS = LOCAL / "thumbs"
 
+VIDEO_SCORES = LOCAL / "video_scores.csv"
+
 EXT = (".jpg", ".jpeg", ".png", ".heic", ".tif", ".tiff", ".bmp")
+VIDEO_EXT = (".mov", ".mp4", ".m4v")
+
+
+def is_video(path):
+    return str(path).lower().endswith(VIDEO_EXT)
+
+
+def tool(name):
+    """ffmpeg or ffprobe: on the PATH, or where winget puts it."""
+    found = shutil.which(name)
+    if found:
+        return found
+    link = Path(os.path.expandvars(rf"%LOCALAPPDATA%\Microsoft\WinGet\Links\{name}.exe"))
+    if link.exists():
+        return str(link)
+    raise RuntimeError(f"{name} not found: install FFmpeg (winget install Gyan.FFmpeg)")
+
+
+NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+
+
+def probe(path):
+    """(width, height, seconds, 'YYYY-MM-DD HH:MM:SS' or None) of a video, upright."""
+    out = subprocess.run([tool("ffprobe"), "-v", "error", "-print_format", "json", "-show_format", "-show_streams",
+                          "-select_streams", "v:0", str(path)], capture_output=True, text=True, timeout=60,
+                         creationflags=NO_WINDOW, encoding="utf-8")
+    info = json.loads(out.stdout or "{}")
+    s = (info.get("streams") or [{}])[0]
+    w, h = int(s.get("width") or 0), int(s.get("height") or 0)
+    rot = s.get("tags", {}).get("rotate") or next(
+        (d.get("rotation") for d in s.get("side_data_list", []) if "rotation" in d), 0)
+    if abs(int(float(rot or 0))) % 180 == 90:
+        w, h = h, w
+    fmt = info.get("format", {})
+    dur = float(fmt.get("duration") or s.get("duration") or 0)
+    made = fmt.get("tags", {}).get("com.apple.quicktime.creationdate") or fmt.get("tags", {}).get("creation_time")
+    date = None
+    if made:
+        try:
+            date = datetime.fromisoformat(made.replace("Z", "+00:00")).astimezone().strftime("%Y-%m-%d %H:%M:%S")
+        except ValueError:
+            pass
+    return w, h, dur, date
+
+
+def video_frame(path, t=0.0, edge=None):
+    """One upright frame of a video at t seconds, as RGB (scaled to edge px on its long side)."""
+    vf = [f"scale='if(gt(iw,ih),{edge},-2)':'if(gt(iw,ih),-2,{edge})'"] if edge else []
+    cmd = [tool("ffmpeg"), "-v", "error", "-ss", f"{max(0.0, t):.2f}", "-i", str(path), "-frames:v", "1"]
+    cmd += (["-vf", ",".join(vf)] if vf else []) + ["-f", "image2pipe", "-c:v", "png", "-"]
+    out = subprocess.run(cmd, capture_output=True, timeout=120, creationflags=NO_WINDOW)
+    if not out.stdout:
+        raise RuntimeError(f"no frame at {t:.1f}s")
+    return Image.open(io.BytesIO(out.stdout)).convert("RGB")
 
 DEFAULT_CONFIG = {
     # Photo libraries the scanner searches for microscope shots. Set them in
@@ -58,8 +115,8 @@ def library_tagged(cfg):
     """Photos the owner tagged in the Content Bank Library: {original path: tag}.
 
     Paths are normalised (backslashes on Windows) so they match the scanner's.
-    Only photo files count, so videos are left out (the gallery shows photos),
-    and so are originals that are not on disk right now (drive unplugged)."""
+    Photos and videos count; originals that are not on disk right now (drive
+    unplugged) are left out."""
     path, want = cfg.get("library_csv"), cfg.get("library_tags") or []
     if not path or not os.path.exists(path):
         return {}
@@ -69,7 +126,7 @@ def library_tagged(cfg):
             tags = [t.strip() for t in (r.get("tags") or "").split(";")]
             hit = next((t for t in want if t in tags), None)
             src = (r.get("original") or "").strip()
-            if not hit or not src.lower().endswith(EXT):
+            if not hit or not src.lower().endswith(EXT + VIDEO_EXT):
                 continue
             src = os.path.normpath(src)
             if src not in out and os.path.exists(src):
@@ -77,8 +134,13 @@ def library_tagged(cfg):
     return out
 
 
-def open_image(path, small=False):
-    """Open any supported photo, upright. small=True uses the fast HEIC preview."""
+def open_image(path, small=False, t=None):
+    """Open any supported photo, upright. small=True uses the fast HEIC preview.
+    For a video, the frame at t seconds (default: a third of the way in)."""
+    if is_video(path):
+        if t is None:
+            t = probe(path)[2] / 3
+        return video_frame(path, t, 400 if small else None)
     if small and str(path).lower().endswith(".heic"):
         try:
             f = pillow_heif.open_heif(path, convert_hdr_to_8bit=True)

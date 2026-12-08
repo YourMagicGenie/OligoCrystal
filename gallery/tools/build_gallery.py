@@ -2,7 +2,9 @@
 
 Input  .local/curation.json   made by tools/curate.py (Gallery order, stars)
 Output .local/published/t/OC-####.webp  square thumbnail, 360 px (private until uploaded)
-       .local/published/f/OC-####.webp  square full view, 1600 px
+       .local/published/f/OC-####.webp  square full view, 1600 px (a video's poster frame)
+       .local/published/l/OC-####.mp4   a video's silent wall loop, 360 px, a few seconds
+       .local/published/v/OC-####.mp4   a video's full clip, silent, square, under 8 MB
        ../site/gallery.html  regenerated between markers
        ../site/index.html    the home page's showcase of top crystals, between markers
 
@@ -12,7 +14,8 @@ The photos go online only when tools/publish-images.mjs uploads them to R2
 The wall follows the Gallery order exactly; the first starred crystal is the
 hero image at the top of the page. The home page shows the top SHOWCASE
 crystals: starred ones first, then the rest in Gallery order. Re-encoding to WebP drops all EXIF/GPS
-metadata, so no location or device data is published. Catalogue numbers stay
+metadata, so no location or device data is published. Videos are re-encoded
+with FFmpeg without their sound or metadata (no location, device or dates). Catalogue numbers stay
 put between builds: once a photo has one it keeps it, and new crystals get the
 next free number.
 
@@ -24,7 +27,7 @@ online before point at different crystals afterwards.
 
 Usage: python -I tools/build_gallery.py [--renumber]
 """
-import html, os, re, sys
+import html, os, re, subprocess, sys
 from datetime import datetime
 from pathlib import Path
 
@@ -36,6 +39,8 @@ import gallery_lib as lib  # noqa: E402
 
 OUT = lib.PUBLISHED
 THUMB, FULL = 360, 1600
+LOOP_SECONDS, CLIP_SECONDS, CLIP_MAX = 6, 60, 8 * 1024 * 1024
+KINDS = {"t": ".webp", "f": ".webp", "l": ".mp4", "v": ".mp4"}  # built file per folder
 SHOWCASE = 12  # crystals on the home page
 HOME = lib.SITE / "index.html"
 COLOURS = [  # (name, hue centre in degrees)
@@ -73,6 +78,46 @@ def save(im, edge, dest):
     return list(c.size)
 
 
+# No sound (it can carry voices), no metadata (location, device, dates) and no chapters.
+CLEAN = ["-an", "-sn", "-dn", "-map_metadata", "-1", "-map_chapters", "-1", "-fflags", "+bitexact",
+         "-flags:v", "+bitexact", "-movflags", "+faststart", "-pix_fmt", "yuv420p", "-c:v", "libx264", "-profile:v", "high"]
+
+
+def encode(src, dest, edge, crf, start=0.0, seconds=None):
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    tmp = dest.with_name(dest.stem + ".tmp.mp4")
+    cmd = [lib.tool("ffmpeg"), "-v", "error", "-y", "-ss", f"{start:.2f}", "-i", str(src)]
+    if seconds:
+        cmd += ["-t", f"{seconds:.2f}"]
+    # Centred square, like the photos: eyepiece footage is a round field in a portrait frame.
+    vf = f"crop='min(iw,ih)':'min(iw,ih)',scale='min({edge},iw)':-2:flags=lanczos"
+    cmd += ["-vf", vf, "-r", "30", *CLEAN, "-preset", "medium", "-crf", str(crf), str(tmp)]
+    subprocess.run(cmd, check=True, timeout=1800, creationflags=lib.NO_WINDOW)
+    tmp.replace(dest)
+
+
+def build_video(src, it, cid):
+    """The wall loop and the full clip; the full clip shrinks until it is under CLIP_MAX."""
+    dur = it.get("dur") or lib.probe(src)[2]
+    t = it.get("t") or dur / 3
+    start = max(0.0, min(t - LOOP_SECONDS / 2, dur - LOOP_SECONDS))
+    encode(src, OUT / "l" / f"{cid}.mp4", THUMB, 30, start, min(LOOP_SECONDS, dur))
+    clip = OUT / "v" / f"{cid}.mp4"
+    for edge, crf in ((1080, 26), (900, 28), (720, 30), (540, 32)):
+        encode(src, clip, edge, crf, seconds=min(CLIP_SECONDS, dur))
+        if clip.stat().st_size <= CLIP_MAX:
+            break
+    else:
+        clip.unlink()
+        raise RuntimeError(f"{cid}: the clip stays over {CLIP_MAX // 2**20} MB")
+    return round(min(CLIP_SECONDS, dur), 1)
+
+
+def built(it, cid):
+    kinds = ("t", "f", "l", "v") if it.get("kind") == "video" else ("t", "f")
+    return all((OUT / k / f"{cid}{KINDS[k]}").exists() for k in kinds)
+
+
 def inject(marker, content, inline=False, p=None):
     p = p or lib.PAGE
     s = p.read_text(encoding="utf-8")
@@ -103,14 +148,14 @@ def renumber(cur, shown):
         elif old:
             it["id"] = None  # hidden: renumbered if it comes back
     # Two steps, through temporary names, so no rename overwrites a photo still to move.
-    for d in ("t", "f"):
+    for d, ext in KINDS.items():
         staged = []
         for old, nid in moves:
-            src = OUT / d / f"{old}.webp"
+            src = OUT / d / f"{old}{ext}"
             if src.exists():
-                tmp = src.with_name(f"renumber-{nid}.webp")
+                tmp = src.with_name(f"renumber-{nid}{ext}")
                 src.replace(tmp)
-                staged.append((tmp, OUT / d / f"{nid}.webp"))
+                staged.append((tmp, OUT / d / f"{nid}{ext}"))
         for tmp, dest in staged:
             tmp.replace(dest)
     lib.save_curation(cur)
@@ -143,19 +188,29 @@ def main():
         it = cur["items"][s]
         cid = it["id"]
         t, f = OUT / "t" / f"{cid}.webp", OUT / "f" / f"{cid}.webp"
-        if not (t.exists() and f.exists() and it.get("pub")):
+        if not (built(it, cid) and it.get("pub")):
             if not os.path.exists(s):
                 print(f"missing source, skipped: {cid}")
                 continue
-            im = lib.open_image(s)
-            it["pub"] = {"t": save(im, THUMB, t), "f": save(im, FULL, f), "colour": colour_of(im), "year": year_of(it, s)}
+            try:
+                im = lib.open_image(s, t=it.get("t"))
+                pub = {"t": save(im, THUMB, t), "f": save(im, FULL, f), "colour": colour_of(im), "year": year_of(it, s)}
+                if it.get("kind") == "video":
+                    print(f"encoding video {cid}...", flush=True)
+                    pub["video"] = build_video(s, it, cid)
+            except Exception as e:
+                print(f"could not build {cid}, skipped: {e}")
+                continue
+            it["pub"] = pub
             made += 1
+            if made % 10 == 0:
+                lib.save_curation(cur)  # a long video build can resume
         data.append({"id": cid, "star": bool(it.get("star")), **it["pub"]})
     lib.save_curation(cur)
 
     keep = {d["id"] for d in data}
-    for d in ("t", "f"):
-        for old in (OUT / d).glob("OC-*.webp"):
+    for d, ext in KINDS.items():
+        for old in (OUT / d).glob(f"OC-*{ext}"):
             if old.stem not in keep:
                 old.unlink()
 
@@ -166,16 +221,27 @@ def main():
 
     def alt(d, prefix="Crystal"):
         tone = "colourless" if d["colour"] == "white" else d["colour"]
-        return f'{prefix} {d["id"]}, {d["year"]}, {tone} tones'
+        kind = " video" if d.get("video") else ""
+        return f'{prefix}{kind} {d["id"]}, {d["year"]}, {tone} tones'
 
-    wall = "\n".join(
-        f'<li data-colour="{d["colour"]}"><a href="/gallery/a/f/{d["id"]}.webp" data-id="{d["id"]}" data-year="{d["year"]}" '
-        f'data-w="{d["f"][0]}" data-h="{d["f"][1]}"><img src="/gallery/a/t/{d["id"]}.webp" width="{d["t"][0]}" height="{d["t"][1]}" '
-        f'alt="{alt(d)}" loading="lazy" decoding="async"></a></li>'
-        for d in data)
+    def tile(d):
+        i = d["id"]
+        if d.get("video"):
+            # Without the script, the link plays the clip itself.
+            link = (f'<li data-colour="{d["colour"]}" class="video"><a href="/gallery/a/v/{i}.mp4" data-poster="/gallery/a/f/{i}.webp" '
+                    f'data-loop="/gallery/a/l/{i}.mp4" data-seconds="{round(d["video"])}" ')
+        else:
+            link = f'<li data-colour="{d["colour"]}"><a href="/gallery/a/f/{i}.webp" '
+        return (link + f'data-id="{i}" data-year="{d["year"]}" data-w="{d["f"][0]}" data-h="{d["f"][1]}">'
+                f'<img src="/gallery/a/t/{i}.webp" width="{d["t"][0]}" height="{d["t"][1]}" '
+                f'alt="{alt(d)}" loading="lazy" decoding="async"></a></li>')
+
+    wall = "\n".join(tile(d) for d in data)
     names = [c for c, _ in COLOURS] + ["white"]
     present = [c for c in names if any(d["colour"] == c for d in data)]
-    filters = '<button type="button" data-colour="all" aria-pressed="true">All</button>\n' + "\n".join(
+    films = '\n<button type="button" data-colour="video" aria-pressed="false"><span class="sw sw-video"></span>Videos</button>' \
+        if any(d.get("video") for d in data) else ""
+    filters = '<button type="button" data-colour="all" aria-pressed="true">All</button>' + films + "\n" + "\n".join(
         f'<button type="button" data-colour="{c}" aria-pressed="false"><span class="sw sw-{c}"></span>'
         f'{"Colourless" if c == "white" else c.capitalize()}</button>' for c in present)
 
@@ -193,7 +259,8 @@ def main():
         for i, d in enumerate(top) for lazy in ["" if i < 6 else ' loading="lazy"'])
     inject("showcase", showcase, p=HOME)
     inject("count", f'<span class="count">{len(data):,}</span>', inline=True, p=HOME)
-    print(f"{len(data)} crystals in the Gallery ({made} newly encoded), hero image {first['id']}")
+    videos = sum(1 for d in data if d.get("video"))
+    print(f"{len(data)} crystals in the Gallery, {videos} of them videos ({made} newly encoded), hero image {first['id']}")
 
 
 if __name__ == "__main__":

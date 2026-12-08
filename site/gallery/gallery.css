@@ -106,6 +106,7 @@ h2 { font-size: clamp(1.8rem, 4.5vw, 3rem); }
 .sw-red { background: #e5484d; } .sw-amber { background: #f5a524; } .sw-gold { background: #e8d36a; }
 .sw-green { background: #46c46a; } .sw-teal { background: #2fc6c0; } .sw-blue { background: #4a86f0; }
 .sw-violet { background: #9b6cf0; } .sw-magenta { background: #e054c4; } .sw-white { background: #e9e7e0; }
+.sw-video { width: 0; height: 0; border-radius: 0; border-style: solid; border-width: .33rem 0 .33rem .55rem; border-color: transparent transparent transparent var(--ink); }
 
 /* Five crystals per row (three on phones); gallery.js shows 25 at a time and
    adds 25 more as you scroll. */
@@ -121,13 +122,25 @@ h2 { font-size: clamp(1.8rem, 4.5vw, 3rem); }
 .wall a { display: block; overflow: hidden; aspect-ratio: 1; border-radius: 50%; background: var(--faint); }
 .wall img { width: 100%; height: 100%; object-fit: cover; transition: transform .6s ease, opacity .3s; }
 .wall a:hover img { transform: scale(1.04); }
+/* Videos: a small play mark, and the silent loop fades in over the poster. */
+.wall li.video a { position: relative; }
+.wall li.video a::after {
+  content: ""; position: absolute; left: 50%; bottom: 9%; transform: translateX(-35%);
+  border-style: solid; border-width: .45rem 0 .45rem .75rem; border-color: transparent transparent transparent rgba(241, 239, 232, .9);
+  filter: drop-shadow(0 0 .3rem rgba(0, 0, 0, .8)); transition: opacity .3s;
+}
+.wall a video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity .4s; }
+.wall a video.on { opacity: 1; }
+.wall li.video a:has(video.on)::after { opacity: 0; }
 @media (prefers-reduced-motion: reduce) { .wall img { transition: none; } .wall a:hover img { transform: none; } }
 
 /* Viewer */
 .viewer { padding: 0; border: 0; max-width: 100vw; max-height: 100vh; width: 100vw; height: 100vh; background: rgba(5, 5, 7, .97); color: var(--ink); }
 .viewer::backdrop { background: rgba(0, 0, 0, .8); }
 .viewer figure { margin: 0; height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .75rem; padding: 3rem 1rem 1.5rem; }
-.viewer img { max-height: 84vh; max-width: 92vw; width: auto; object-fit: contain; }
+.viewer img, .viewer video { max-height: 84vh; max-width: 92vw; width: auto; height: auto; object-fit: contain; }
+.viewer video { aspect-ratio: 1; background: #000; }
+.viewer [hidden] { display: none; }
 .viewer figcaption { color: var(--muted); font-size: .9rem; }
 .viewer button { position: absolute; background: none; border: 0; color: var(--ink); font: 300 2.5rem/1 var(--serif); cursor: pointer; padding: .5rem 1rem; }
 .viewer button:hover { color: var(--accent); }

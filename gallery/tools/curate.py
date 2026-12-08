@@ -29,7 +29,29 @@ def key_of(src):
 
 # ---------- curation data ----------
 
+def preview_clip(src, k):
+    """A small, silent copy of a video for the curator's large view (kept in .local/previews)."""
+    out = lib.LOCAL / "previews" / f"{k}.mp4"
+    if not out.exists():
+        out.parent.mkdir(parents=True, exist_ok=True)
+        tmp = out.with_suffix(".tmp.mp4")
+        subprocess.run([lib.tool("ffmpeg"), "-v", "error", "-y", "-i", src, "-t", "60", "-an",
+                        "-vf", "scale='if(gt(iw,ih),720,-2)':'if(gt(iw,ih),-2,720)',format=yuv420p",
+                        "-c:v", "libx264", "-preset", "veryfast", "-crf", "28", "-movflags", "+faststart", str(tmp)],
+                       check=True, timeout=600, creationflags=lib.NO_WINDOW)
+        tmp.replace(out)
+    return out
+
+
 def taken(src):
+    if lib.is_video(src):
+        try:
+            d = lib.probe(src)[3]
+            if d:
+                return d
+        except Exception:
+            pass
+        return datetime.fromtimestamp(os.path.getmtime(src)).strftime("%Y-%m-%d %H:%M:%S")
     try:
         e = lib.Image.open(src).getexif()
         v = e.get_ifd(0x8769).get(36867) or e.get(306)
@@ -40,12 +62,13 @@ def taken(src):
     return datetime.fromtimestamp(os.path.getmtime(src)).strftime("%Y-%m-%d %H:%M:%S")
 
 
-def ensure_thumb(src, item=None):
-    """Make the 300 px thumbnail; fill in date and similarity hash if missing."""
+def ensure_thumb(src, item=None, at=None):
+    """Make the 300 px thumbnail; fill in date and similarity hash if missing.
+    A video's thumbnail is its frame at item["t"] seconds (or at)."""
     t = lib.THUMBS / f"{key_of(src)}.jpg"
-    if t.exists() and item is not None and item.get("h") is not None and item.get("date"):
+    if t.exists() and (item is None or (item.get("h") is not None and item.get("date"))):
         return t
-    im = lib.open_image(src, small=True)
+    im = lib.open_image(src, small=True, t=(item or {}).get("t", at))
     if item is not None:
         item["h"] = format(lib.dhash(im), "016x")
         item.setdefault("date", taken(src))
@@ -97,7 +120,18 @@ def import_candidates(log):
                 inc = any(os.path.normcase(r["path"]).startswith(d) for d in incoming)
                 if inc or (s >= cfg["inbox_threshold"] and plausible(r)):
                     added.append((r["path"], s))
-    # Photos tagged in the Content Bank Library skip the microscope test.
+    videos = {}
+    if lib.VIDEO_SCORES.exists():
+        with open(lib.VIDEO_SCORES, encoding="utf-8") as fh:
+            for r in csv.DictReader(fh):
+                if r["error"] or r["path"] in cur["items"] or not os.path.exists(r["path"]):
+                    continue
+                s = max(float(r["circle"]) * 2, float(r["polar"]))
+                inc = any(os.path.normcase(r["path"]).startswith(d) for d in incoming)
+                if inc or s >= cfg["inbox_threshold"]:
+                    added.append((r["path"], s))
+                    videos[r["path"]] = {"t": float(r["t"] or 0), "dur": float(r["dur"] or 0)}
+    # Photos and videos tagged in the Content Bank Library skip the microscope test.
     tagged = lib.library_tagged(cfg)
     scored = {p for p, _ in added}
     n_tagged = 0
@@ -111,6 +145,15 @@ def import_candidates(log):
     def work(arg):
         src, s = arg
         item = {"state": "inbox", "star": False, "id": None, "score": None if s is None else round(s, 3)}
+        if lib.is_video(src):
+            v = videos.get(src)
+            if v is None:  # tagged in the Library, not scanned: a frame a third of the way in
+                try:
+                    dur = lib.probe(src)[2]
+                except Exception:
+                    return None
+                v = {"t": round(dur / 3, 1), "dur": round(dur, 1)}
+            item.update(kind="video", **v)
         if src in tagged:
             item["tag"] = tagged[src]
         try:
@@ -142,7 +185,7 @@ def import_candidates(log):
                 cur["items"][src]["tag"] = tag
         regroup(cur)
         lib.save_curation(cur)
-    log(f"Inbox now has {sum(1 for i in cur['items'].values() if i['state'] == 'inbox')} photos.")
+    log(f"Inbox now has {sum(1 for i in cur['items'].values() if i['state'] == 'inbox')} photos and videos.")
 
 
 def regroup(cur):
@@ -221,7 +264,8 @@ def state_payload():
         p = Path(src)
         out.append({"k": key_of(src), "name": p.name, "folder": str(p.parent), "state": it["state"],
                     "star": bool(it.get("star")), "id": it.get("id"), "score": it.get("score"),
-                    "date": it.get("date"), "group": it.get("group"), "pos": pos.get(src), "tag": it.get("tag")})
+                    "date": it.get("date"), "group": it.get("group"), "pos": pos.get(src), "tag": it.get("tag"),
+                    "video": it.get("kind") == "video", "dur": it.get("dur")})
     roots = {Path(s).anchor for s in cur["items"]}
     offline = sorted(r for r in roots if r and not os.path.exists(r))
     return {"items": out, "offline": offline,
@@ -294,6 +338,17 @@ class Handler(BaseHTTPRequestHandler):
             return self.send(200, (HERE / "curator.html").read_bytes(), "text/html; charset=utf-8")
         if path == "/api/state":
             return self.send(200, json.dumps(state_payload()).encode())
+        if path.startswith("/m/"):
+            k = path[3:].split(".")[0]
+            with LOCK:
+                cur = lib.load_curation()
+            src = next((s for s in cur["items"] if key_of(s) == k), None)
+            if not src or not lib.is_video(src):
+                return self.send(404)
+            try:
+                return self.send(200, preview_clip(src, k).read_bytes(), "video/mp4", cache=True)
+            except Exception:
+                return self.send(500)
         if path.startswith("/t/") or path.startswith("/v/"):
             k = path[3:].split(".")[0]
             with LOCK:
@@ -314,8 +369,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send(404)
             try:
                 if path.startswith("/t/"):
-                    return self.send(200, ensure_thumb(src).read_bytes(), "image/jpeg", cache=True)
-                im = lib.open_image(src)
+                    return self.send(200, ensure_thumb(src, at=cur["items"][src].get("t")).read_bytes(), "image/jpeg", cache=True)
+                im = lib.open_image(src, t=cur["items"][src].get("t"))
                 im.thumbnail((1400, 1400))
                 buf = io.BytesIO()
                 im.save(buf, "JPEG", quality=85)
