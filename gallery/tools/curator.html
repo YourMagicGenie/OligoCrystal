@@ -29,7 +29,11 @@ h1 { font:400 1.15rem Georgia, serif; margin:0 .5rem 0 0; }
 .tile .meta { display:flex; justify-content:space-between; gap:.25rem; margin-top:4px; font:11px ui-monospace, Consolas, monospace; color:var(--muted); }
 .tile .star { position:absolute; top:4px; left:8px; color:var(--accent); font-size:18px; text-shadow:0 0 4px #000; }
 .tile .vid { position:absolute; top:calc(6px + 38%); left:50%; transform:translateX(-50%); background:rgba(0,0,0,.65); color:#fff; border-radius:999px; font:600 11px system-ui; padding:2px 8px; pointer-events:none; }
-.tile .dup { position:absolute; top:4px; right:6px; background:var(--bad); color:#111; border-radius:999px; font:600 11px system-ui; padding:1px 6px; }
+.tile .chk { position:absolute; top:6px; right:8px; width:22px; height:22px; border-radius:50%; border:2px solid rgba(255,255,255,.75); background:rgba(0,0,0,.45); color:#fff; font:700 13px/18px system-ui; text-align:center; opacity:.55; }
+.tile:hover .chk, .tile.sel .chk { opacity:1; }
+.tile.sel .chk { background:var(--sel); border-color:var(--sel); }
+.tile.sel .chk::after { content:"✓"; }
+.tile .dup { position:absolute; top:6px; right:36px; background:var(--bad); color:#111; border-radius:999px; font:600 11px system-ui; padding:1px 6px; }
 .tile.sel { border-color:var(--sel); background:#1b2433; }
 .tile.g-a { box-shadow: inset 0 -4px 0 #7b5cd6; }
 .tile.g-b { box-shadow: inset 0 -4px 0 #2fa59f; }
@@ -40,6 +44,12 @@ h1 { font:400 1.15rem Georgia, serif; margin:0 .5rem 0 0; }
 #viewer.on { display:flex; }
 #viewer img, #viewer video { max-width:94vw; max-height:84vh; object-fit:contain; }
 #viewer .cap { color:var(--muted); font:12px ui-monospace, monospace; text-align:center; }
+#v-load { position:absolute; top:45%; left:50%; transform:translateX(-50%); background:rgba(0,0,0,.8); color:var(--ink); padding:.6rem 1rem; border-radius:8px; pointer-events:none; }
+#trim { display:flex; flex-wrap:wrap; gap:.4rem .6rem; align-items:center; justify-content:center; color:var(--ink); font:13px system-ui; }
+#trim button { font:inherit; color:var(--ink); background:var(--panel); border:1px solid var(--line); border-radius:6px; padding:.3rem .65rem; cursor:pointer; }
+#trim button:hover { border-color:var(--muted); }
+#trim .t { font:13px ui-monospace, Consolas, monospace; color:var(--accent); }
+#trim .warn { color:#e0a040; }
 </style>
 </head>
 <body>
@@ -61,7 +71,7 @@ h1 { font:400 1.15rem Georgia, serif; margin:0 .5rem 0 0; }
 <p class="hint" id="hint"></p>
 <pre id="log" aria-live="polite"></pre>
 <main class="grid" id="grid"></main>
-<div id="viewer" role="dialog" aria-label="Photo"><img id="v-img" alt=""><video id="v-vid" muted loop playsinline controls hidden></video><div class="cap" id="v-cap"></div></div>
+<div id="viewer" role="dialog" aria-label="Photo"><img id="v-img" alt=""><video id="v-vid" muted playsinline controls hidden></video><div id="v-load" hidden>Preparing the video… a long one takes a moment the first time.</div><div id="trim" hidden></div><div class="cap" id="v-cap"></div></div>
 
 <script>
 const H = { "Content-Type": "application/json", "X-Curator": "1" };
@@ -74,11 +84,16 @@ const TOOLS = {
   inbox:  [["show", "Add to Gallery", "A", true], ["star", "★ Add as hero image", "S"], ["hide", "Hide", "H"], ["dedupe", "Keep best of each similar group", ""]],
   hidden: [["inbox", "Back to Inbox", "I"], ["show", "Add to Gallery", "A"]],
 };
+const PICK = " Select many: tick the circles, <kbd>Shift</kbd>-click a range, or <kbd>Ctrl</kbd>+<kbd>A</kbd> for all; <kbd>Esc</kbd> clears.";
+const PLAY = " Double-click or <kbd>Space</kbd> to view large: videos play there, and <kbd>[</kbd> <kbd>]</kbd> trim them.";
 const HINTS = {
-  shown: "This is the published order. Drag to rearrange, or select and press <kbd>T</kbd> top · <kbd>B</kbd> bottom · <kbd>S</kbd> hero image star · <kbd>H</kbd> hide. Red badges mark similar shots next to each other.",
-  inbox: "New candidates, grouped so similar shots sit together (coloured underline = same group). Click, <kbd>Shift</kbd>-click or <kbd>Ctrl</kbd>-click to select, then <kbd>A</kbd> add · <kbd>H</kbd> hide. <kbd>Space</kbd> or double-click to view large (videos play there). ▶ marks a video. ● Lab Life and ◆ Crystals mark photos you tagged in the Content Bank Library.",
-  hidden: "Hidden photos and videos never appear on the site. Bring any back here.",
+  shown: "This is the published order. Drag to rearrange, or select and press <kbd>T</kbd> top · <kbd>B</kbd> bottom · <kbd>S</kbd> hero image star · <kbd>H</kbd> hide. Red badges mark similar shots next to each other." + PLAY + PICK,
+  inbox: "New candidates, grouped so similar shots sit together (coloured underline = same group). Select, then <kbd>A</kbd> add · <kbd>H</kbd> hide." + PLAY + PICK + " ▶ marks a video, ✂ a trimmed one. ● Lab Life and ◆ Crystals mark photos you tagged in the Content Bank Library.",
+  hidden: "Hidden photos and videos never appear on the site. Bring any back here." + PLAY + PICK,
 };
+const clock = s => `${Math.floor(s / 60)}:${(s % 60).toFixed(1).padStart(4, "0")}`;
+const trimmed = it => it.video && it.in != null && it.out != null;
+const siteSeconds = it => Math.min(60, trimmed(it) ? it.out - it.in : (it.dur || 0));
 
 document.addEventListener("visibilitychange", () => { if (!document.hidden) load(); }); // coming back after a break
 async function load() {
@@ -132,8 +147,9 @@ function render() {
     d.dataset.k = it.k; d.dataset.i = idx; d.tabIndex = 0;
     d.draggable = tab === "shown";
     d.title = `${it.name}\n${it.folder}\n${it.date || ""}${it.score != null ? "\nscore " + it.score : ""}${it.tag ? "\nLibrary tag: " + it.tag : ""}`;
-    d.innerHTML = `<img loading="lazy" src="/t/${it.k}.jpg" alt="">` +
-      (it.video ? `<span class="vid">▶ ${Math.round(it.dur || 0)}s</span>` : "") +
+    d.innerHTML = `<img loading="lazy" src="/t/${it.k}.jpg${it.video ? "?at=" + (it.t ?? "") : ""}" alt="">` +
+      `<span class="chk" title="Select (add to the selection)"></span>` +
+      (it.video ? `<span class="vid">▶ ${trimmed(it) ? "✂ " + Math.round(it.out - it.in) : Math.round(it.dur || 0)}s</span>` : "") +
       (it.star ? `<span class="star" title="Hero image (the first star is used)">★</span>` : "") +
       (tab === "shown" && runLen[it.k] > 1 ? `<span class="dup" title="Similar shots next to each other">×${runLen[it.k]}</span>` : "") +
       `<div class="meta"><span>${tab === "shown" ? (idx + 1) + "." : ""} ${it.id || ""}${tab !== "shown" && it.tag ? (it.tag === "Crystals" ? "◆" : "●") : ""}</span><span>${(it.date || "").slice(0, 10)}</span></div>`;
@@ -142,6 +158,9 @@ function render() {
 
   const tools = document.getElementById("tools");
   tools.replaceChildren(Object.assign(document.createElement("span"), { className: "selinfo", textContent: sel.size ? `${sel.size} selected` : "Nothing selected" }),
+    Object.assign(document.createElement("button"), {
+      textContent: sel.size ? "Clear selection" : "Select all", disabled: !list.length,
+      onclick: () => { sel = sel.size ? new Set() : new Set(list.map(i => i.k)); render(); } }),
     ...TOOLS[tab].map(([act, label, key, primary]) => {
       const b = document.createElement("button");
       b.textContent = label + (key ? ` (${key})` : ""); b.dataset.act = act;
@@ -161,11 +180,11 @@ function render() {
   document.getElementById("hint").innerHTML = HINTS[tab];
 }
 
-async function change(action, keys) {
+async function change(action, keys, extra = {}) {
   if (!keys.length) return;
   if (action === "show" || action === "star") keys = list.filter(i => keys.includes(i.k)).map(i => i.k); // keep on-screen order
   let r;
-  try { r = await fetch("/api/change", { method: "POST", headers: H, body: JSON.stringify({ action, keys }) }); }
+  try { r = await fetch("/api/change", { method: "POST", headers: H, body: JSON.stringify({ action, keys, ...extra }) }); }
   catch { alert("Not saved: the curator has stopped. Double-click Curate.cmd, then do this again."); return load(); }
   if (["hide", "inbox", "show"].includes(action) || (action === "star" && tab !== "shown")) sel.clear();
   apply(await r.json());
@@ -194,7 +213,8 @@ function dedupe() {
 grid.addEventListener("click", e => {
   const t = e.target.closest(".tile"); if (!t) return;
   const i = +t.dataset.i, k = t.dataset.k;
-  if (e.shiftKey && anchor !== null) {
+  if (e.target.closest(".chk")) { sel.has(k) ? sel.delete(k) : sel.add(k); anchor = i; }
+  else if (e.shiftKey && anchor !== null) {
     const [a, b] = [Math.min(anchor, i), Math.max(anchor, i)];
     if (!e.ctrlKey) sel.clear();
     for (let x = a; x <= b; x++) sel.add(list[x].k);
@@ -203,7 +223,7 @@ grid.addEventListener("click", e => {
   render();
   grid.querySelector(`[data-k="${k}"]`)?.focus({ preventScroll: true });
 });
-grid.addEventListener("dblclick", e => { const t = e.target.closest(".tile"); if (t) view(+t.dataset.i); });
+grid.addEventListener("dblclick", e => { const t = e.target.closest(".tile"); if (t && !e.target.closest(".chk")) view(+t.dataset.i); });
 
 // Drag to reorder (Gallery tab): drop the selection before the tile you release on.
 let dragKeys = null;
@@ -231,18 +251,75 @@ grid.addEventListener("drop", e => {
 });
 
 // Large view
-const viewer = document.getElementById("viewer");
+const viewer = document.getElementById("viewer"), vid = document.getElementById("v-vid"), vload = document.getElementById("v-load");
+let viewKey = null;
+const viewing = () => items.find(i => i.k === viewKey);
 function view(i) {
-  viewAt = (i + list.length) % list.length; const it = list[viewAt];
-  const img = document.getElementById("v-img"), vid = document.getElementById("v-vid");
+  if (!list.length) return closeView();
+  viewAt = (i + list.length) % list.length; const it = list[viewAt]; viewKey = it.k;
+  const img = document.getElementById("v-img");
   img.hidden = it.video; vid.hidden = !it.video;
-  if (it.video) { img.removeAttribute("src"); vid.poster = `/t/${it.k}.jpg`; vid.src = `/m/${it.k}.mp4`; vid.play().catch(() => {}); }
-  else { vid.pause(); vid.removeAttribute("src"); img.src = `/v/${it.k}.jpg`; }
+  if (it.video) {
+    img.removeAttribute("src"); vid.poster = `/t/${it.k}.jpg?at=${it.t ?? ""}`;
+    vload.hidden = false; vid.src = `/m/${it.k}.mp4`; vid.play().catch(() => {});
+    // Get the next video ready while this one is watched.
+    const next = list.slice(viewAt + 1).find(x => x.video);
+    if (next) fetch(`/m/${next.k}.mp4`, { headers: { Range: "bytes=0-0" } }).catch(() => {});
+  } else { vid.pause(); vid.removeAttribute("src"); vload.hidden = true; img.src = `/v/${it.k}.jpg`; }
+  showTrim();
   document.getElementById("v-cap").textContent = `${it.id || ""}  ${it.date || ""}  ${it.name}  —  ←/→ browse · A add · H hide · S star · Esc close`;
   viewer.classList.add("on");
 }
-function closeView() { viewer.classList.remove("on"); const v = document.getElementById("v-vid"); v.pause(); v.removeAttribute("src"); }
-viewer.addEventListener("click", e => { if (e.target.id !== "v-vid") closeView(); });
+function closeView() { viewer.classList.remove("on"); vid.pause(); vid.removeAttribute("src"); vload.hidden = true; viewKey = null; }
+viewer.addEventListener("click", e => { if (e.target === viewer || e.target.id === "v-img" || e.target.classList.contains("cap")) closeView(); });
+
+// Video playback: start at the trim, loop inside it.
+vid.addEventListener("loadedmetadata", () => { const it = viewing(); if (it && trimmed(it)) vid.currentTime = it.in; });
+vid.addEventListener("canplay", () => { vload.hidden = true; });
+vid.addEventListener("error", () => { if (vid.getAttribute("src")) vload.textContent = "This video could not be played. Is its photo drive connected?"; });
+// Loops back only when playback runs through the end point, so you can still
+// scrub outside the kept part to move the start or end.
+let lastT = 0;
+vid.addEventListener("timeupdate", () => {
+  const it = viewing(), now = vid.currentTime;
+  if (it && trimmed(it) && !vid.seeking && !vid.paused && lastT < it.out && now >= it.out - 0.05 && now - lastT < 1.5) vid.currentTime = it.in;
+  lastT = vid.currentTime;
+});
+vid.addEventListener("ended", () => { const it = viewing(); vid.currentTime = it && trimmed(it) ? it.in : 0; vid.play().catch(() => {}); });
+
+// Trim: [ marks the start, ] the end, at the current playback point. Saved at once;
+// the site gets only that part at the next build.
+async function setTrim(a, b) {
+  const it = viewing(); if (!it?.video) return;
+  await change("trim", [it.k], a == null && b == null ? { in: null, out: null } : { in: a, out: b });
+  showTrim();
+  const now = viewing(); if (now && trimmed(now)) vid.currentTime = now.in;
+}
+function markIn() {
+  const it = viewing(); if (!it?.video) return;
+  const t = vid.currentTime, end = trimmed(it) && it.out > t + 1 ? it.out : (it.dur || vid.duration);
+  setTrim(t, end);
+}
+function markOut() {
+  const it = viewing(); if (!it?.video) return;
+  const t = vid.currentTime, start = trimmed(it) && it.in < t - 1 ? it.in : 0;
+  setTrim(start, t);
+}
+function showTrim() {
+  const box = document.getElementById("trim"), it = viewing();
+  box.hidden = !it?.video;
+  if (box.hidden) return;
+  const btn = (label, fn, title) => Object.assign(document.createElement("button"), { textContent: label, title, onclick: e => { e.stopPropagation(); fn(); } });
+  const span = (cls, text) => Object.assign(document.createElement("span"), { className: cls, textContent: text });
+  const parts = [btn("[ Start here", markIn, "Keep from this point (key [)"), btn("End here ]", markOut, "Keep up to this point (key ])")];
+  if (trimmed(it)) {
+    parts.push(span("", "Keeps"), span("t", `${clock(it.in)} – ${clock(it.out)}`), span("", `(${(it.out - it.in).toFixed(1)} s)`),
+      btn("Clear trim", () => setTrim(null, null), "Use the whole video again (key \\)"));
+  } else parts.push(span("", `Whole video, ${clock(it.dur || 0)}`));
+  const long = (trimmed(it) ? it.out - it.in : it.dur || 0) > 60;
+  if (long) parts.push(span("warn", "The site shows only the first 60 s of this."));
+  box.replaceChildren(...parts);
+}
 
 document.addEventListener("keydown", e => {
   if (e.target.matches("input, textarea")) return;
@@ -251,10 +328,18 @@ document.addEventListener("keydown", e => {
     if (k === "escape") return closeView();
     if (k === "arrowright") return view(viewAt + 1);
     if (k === "arrowleft") return view(viewAt - 1);
+    const it = list[viewAt];
+    if (it?.video) {
+      if (k === " ") { e.preventDefault(); return vid.paused ? vid.play() : vid.pause(); }
+      if (k === "[") return markIn();
+      if (k === "]") return markOut();
+      if (k === "\\") return setTrim(null, null);
+    }
     const map = { a: "show", h: "hide", s: "star" };
-    if (map[k]) { const it = list[viewAt]; change(map[k], [it.k]).then(() => { if (list.length) view(Math.min(viewAt, list.length - 1)); }); }
+    if (map[k]) change(map[k], [it.k]).then(() => { if (list.length) view(Math.min(viewAt, list.length - 1)); else closeView(); });
     return;
   }
+  if (k === "escape" && sel.size) { sel.clear(); return render(); }
   if (k === " " && sel.size) { e.preventDefault(); return view(list.findIndex(i => sel.has(i.k))); }
   if (e.ctrlKey && k === "a") { e.preventDefault(); sel = new Set(list.map(i => i.k)); return render(); }
   const map = { t: "top", b: "bottom", s: "star", u: "unstar", h: "hide", delete: "hide", i: "inbox", a: "show" };
