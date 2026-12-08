@@ -4,12 +4,14 @@ Input  .local/curation.json   made by tools/curate.py (Gallery order, stars)
 Output .local/published/t/OC-####.webp  square thumbnail, 360 px (private until uploaded)
        .local/published/f/OC-####.webp  square full view, 1600 px
        ../site/gallery.html  regenerated between markers
+       ../site/index.html    the home page's showcase of top crystals, between markers
 
 The photos go online only when tools/publish-images.mjs uploads them to R2
 (npm run deploy at the repo root does that); the site serves them at /gallery/a/.
 
 The wall follows the Gallery order exactly; the first starred crystal is the
-hero image at the top of the page. Re-encoding to WebP drops all EXIF/GPS
+hero image at the top of the page. The home page shows the top SHOWCASE
+crystals: starred ones first, then the rest in Gallery order. Re-encoding to WebP drops all EXIF/GPS
 metadata, so no location or device data is published. Catalogue numbers are
 permanent: once a photo has one it keeps it.
 
@@ -27,6 +29,8 @@ import gallery_lib as lib  # noqa: E402
 
 OUT = lib.PUBLISHED
 THUMB, FULL = 360, 1600
+SHOWCASE = 12  # crystals on the home page
+HOME = lib.SITE / "index.html"
 COLOURS = [  # (name, hue centre in degrees)
     ("red", 0), ("amber", 35), ("gold", 55), ("green", 120), ("teal", 175),
     ("blue", 220), ("violet", 270), ("magenta", 315),
@@ -62,8 +66,8 @@ def save(im, edge, dest):
     return list(c.size)
 
 
-def inject(marker, content, inline=False):
-    p = lib.PAGE
+def inject(marker, content, inline=False, p=None):
+    p = p or lib.PAGE
     s = p.read_text(encoding="utf-8")
     pat = re.compile(rf"(<!-- {marker}:start -->).*?(<!-- {marker}:end -->)", re.S)
     if not pat.search(s):
@@ -144,6 +148,14 @@ def main():
            f'<img class="glow" src="/gallery/a/f/{first["id"]}.webp" width="{first["f"][0]}" height="{first["f"][1]}" alt="" fetchpriority="high">')
     inject("wall", wall)
     inject("filters", filters)
+
+    top = ([d for d in data if d["star"]] + [d for d in data if not d["star"]])[:SHOWCASE]
+    showcase = "\n".join(
+        f'<li><a href="/gallery"><img src="/gallery/a/t/{d["id"]}.webp" width="{d["t"][0]}" height="{d["t"][1]}" '
+        f'alt="{alt(d)}"{lazy} decoding="async"></a></li>'
+        for i, d in enumerate(top) for lazy in ["" if i < 6 else ' loading="lazy"'])
+    inject("showcase", showcase, p=HOME)
+    inject("count", f'<span class="count">{len(data):,}</span>', inline=True, p=HOME)
     print(f"{len(data)} crystals in the Gallery ({made} newly encoded), hero image {first['id']}")
 
 
