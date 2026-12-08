@@ -6,7 +6,7 @@ ordering and publishing gallery crystals.
 Opens http://127.0.0.1:8761/ . Everything stays on this computer: decisions are
 saved in .local/curation.json, thumbnails in .local/thumbs/.
 """
-import csv, hashlib, io, json, os, subprocess, sys, threading, time, traceback, webbrowser
+import csv, hashlib, io, json, os, re, subprocess, sys, threading, time, traceback, webbrowser
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -29,18 +29,50 @@ def key_of(src):
 
 # ---------- curation data ----------
 
+PREVIEW_LOCKS = {}
+
+
 def preview_clip(src, k):
-    """A small, silent copy of a video for the curator's large view (kept in .local/previews)."""
-    out = lib.LOCAL / "previews" / f"{k}.mp4"
-    if not out.exists():
-        out.parent.mkdir(parents=True, exist_ok=True)
-        tmp = out.with_suffix(".tmp.mp4")
-        subprocess.run([lib.tool("ffmpeg"), "-v", "error", "-y", "-i", src, "-t", "60", "-an",
-                        "-vf", "scale='if(gt(iw,ih),720,-2)':'if(gt(iw,ih),-2,720)',format=yuv420p",
-                        "-c:v", "libx264", "-preset", "veryfast", "-crf", "28", "-movflags", "+faststart", str(tmp)],
-                       check=True, timeout=600, creationflags=lib.NO_WINDOW)
-        tmp.replace(out)
+    """A small, silent copy of a whole video for the curator's large view (kept in
+    .local/previews), so it can be watched and trimmed end to end. One encode per
+    video even when the page asks twice (play and prefetch)."""
+    out = lib.LOCAL / "previews" / f"{k}-full.mp4"
+    with LOCK:
+        lock = PREVIEW_LOCKS.setdefault(k, threading.Lock())
+    with lock:
+        if not out.exists():
+            out.parent.mkdir(parents=True, exist_ok=True)
+            tmp = out.with_suffix(".tmp.mp4")
+            subprocess.run([lib.tool("ffmpeg"), "-v", "error", "-y", "-i", src, "-an",
+                            "-vf", "scale='if(gt(iw,ih),540,-2)':'if(gt(iw,ih),-2,540)',format=yuv420p",
+                            "-c:v", "libx264", "-preset", "ultrafast", "-crf", "28", "-g", "30",
+                            "-movflags", "+faststart", str(tmp)],
+                           check=True, timeout=1800, creationflags=lib.NO_WINDOW)
+            tmp.replace(out)
     return out
+
+
+def set_trim(src, it, start, end):
+    """Keep only start..end seconds of a video on the site (None, None: the whole video).
+    The poster frame moves into the kept part, and the video is re-encoded at the next build."""
+    dur = it.get("dur") or 0
+    if start is None and end is None:
+        it.pop("in", None)
+        it.pop("out", None)
+    else:
+        a = max(0.0, float(start or 0))
+        b = float(end) if end is not None else dur
+        if dur:
+            b = min(b, dur)
+        if b - a < 1:
+            return
+        it["in"], it["out"] = round(a, 2), round(b, 2)
+    a, b = it.get("in", 0.0), it.get("out", dur)
+    if it.get("t") is None or not a <= it["t"] <= b:
+        it["t"] = round(a + (b - a) / 2, 1)
+        if os.path.exists(src):  # remade from the new frame; kept while the drive is unplugged
+            (lib.THUMBS / f"{key_of(src)}.jpg").unlink(missing_ok=True)
+    it.pop("pub", None)
 
 
 def taken(src):
@@ -265,7 +297,8 @@ def state_payload():
         out.append({"k": key_of(src), "name": p.name, "folder": str(p.parent), "state": it["state"],
                     "star": bool(it.get("star")), "id": it.get("id"), "score": it.get("score"),
                     "date": it.get("date"), "group": it.get("group"), "pos": pos.get(src), "tag": it.get("tag"),
-                    "video": it.get("kind") == "video", "dur": it.get("dur")})
+                    "video": it.get("kind") == "video", "dur": it.get("dur"), "t": it.get("t"),
+                    "in": it.get("in"), "out": it.get("out")})
     roots = {Path(s).anchor for s in cur["items"]}
     offline = sorted(r for r in roots if r and not os.path.exists(r))
     return {"items": out, "offline": offline,
@@ -291,6 +324,8 @@ def apply_changes(body):
                 it["star"], it["state"] = True, "shown"
             elif act == "unstar":
                 it["star"] = False
+            elif act == "trim" and it.get("kind") == "video":
+                set_trim(s, it, body.get("in"), body.get("out"))
         order = [s for s in cur["order"] if cur["items"][s]["state"] == "shown"]
         if act in ("show", "star", "top"):
             # Newly added or "move to top": put them first, in the order given.
@@ -318,14 +353,41 @@ class Handler(BaseHTTPRequestHandler):
     def log_message(self, *a):
         pass
 
-    def send(self, code, body=b"", ctype="application/json", cache=False):
+    def send(self, code, body=b"", ctype="application/json", cache=False, ranges=False):
         self.send_response(code)
         self.send_header("Content-Type", ctype)
         self.send_header("Content-Length", str(len(body)))
+        if ranges:
+            self.send_header("Accept-Ranges", "bytes")
         self.send_header("Cache-Control", "max-age=86400" if cache else "no-store")
         self.send_header("X-Content-Type-Options", "nosniff")
         self.end_headers()
         self.wfile.write(body)
+
+    def send_ranged(self, data, ctype):
+        """Answer byte-range requests: the browser can only jump to a point in a
+        video (trim start, loop) when the server sends parts of it."""
+        m = re.fullmatch(r"bytes=(\d*)-(\d*)", self.headers.get("Range", "").strip())
+        if not m or not (m[1] or m[2]):
+            return self.send(200, data, ctype, cache=True, ranges=True)
+        size = len(data)
+        if m[1]:
+            a, b = int(m[1]), min(int(m[2]) if m[2] else size - 1, size - 1)
+        else:
+            a, b = max(0, size - int(m[2])), size - 1
+        if a >= size or a > b:
+            self.send_response(416)
+            self.send_header("Content-Range", f"bytes */{size}")
+            self.send_header("Content-Length", "0")
+            return self.end_headers()
+        self.send_response(206)
+        self.send_header("Content-Type", ctype)
+        self.send_header("Content-Range", f"bytes {a}-{b}/{size}")
+        self.send_header("Content-Length", str(b - a + 1))
+        self.send_header("Accept-Ranges", "bytes")
+        self.send_header("Cache-Control", "max-age=86400")
+        self.end_headers()
+        self.wfile.write(data[a:b + 1])
 
     def local_host(self):
         return self.headers.get("Host", "") in (f"127.0.0.1:{PORT}", f"localhost:{PORT}")
@@ -346,7 +408,7 @@ class Handler(BaseHTTPRequestHandler):
             if not src or not lib.is_video(src):
                 return self.send(404)
             try:
-                return self.send(200, preview_clip(src, k).read_bytes(), "video/mp4", cache=True)
+                return self.send_ranged(preview_clip(src, k).read_bytes(), "video/mp4")
             except Exception:
                 return self.send(500)
         if path.startswith("/t/") or path.startswith("/v/"):

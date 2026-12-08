@@ -97,20 +97,32 @@ def encode(src, dest, edge, crf, start=0.0, seconds=None):
 
 
 def build_video(src, it, cid):
-    """The wall loop and the full clip; the full clip shrinks until it is under CLIP_MAX."""
+    """The wall loop and the full clip; the full clip shrinks until it is under CLIP_MAX.
+    A video trimmed in the curator keeps only its in..out seconds."""
     dur = it.get("dur") or lib.probe(src)[2]
-    t = it.get("t") or dur / 3
-    start = max(0.0, min(t - LOOP_SECONDS / 2, dur - LOOP_SECONDS))
-    encode(src, OUT / "l" / f"{cid}.mp4", THUMB, 30, start, min(LOOP_SECONDS, dur))
+    a, b = video_span(it, dur)
+    span = b - a
+    t = it.get("t")
+    if t is None or not a <= t <= b:
+        t = a + span / 3
+    start = max(a, min(t - LOOP_SECONDS / 2, b - LOOP_SECONDS))
+    encode(src, OUT / "l" / f"{cid}.mp4", THUMB, 30, start, min(LOOP_SECONDS, span))
     clip = OUT / "v" / f"{cid}.mp4"
     for edge, crf in ((1080, 26), (900, 28), (720, 30), (540, 32)):
-        encode(src, clip, edge, crf, seconds=min(CLIP_SECONDS, dur))
+        encode(src, clip, edge, crf, start=a, seconds=min(CLIP_SECONDS, span))
         if clip.stat().st_size <= CLIP_MAX:
             break
     else:
         clip.unlink()
         raise RuntimeError(f"{cid}: the clip stays over {CLIP_MAX // 2**20} MB")
-    return round(min(CLIP_SECONDS, dur), 1)
+    return round(min(CLIP_SECONDS, span), 1)
+
+
+def video_span(it, dur):
+    """The part of a video that goes on the site: its curator trim, or all of it."""
+    a = max(0.0, float(it.get("in") or 0))
+    b = min(float(it.get("out") or dur), dur) if dur else float(it.get("out") or 0)
+    return (a, b) if b - a >= 1 else (0.0, dur)
 
 
 def built(it, cid):
