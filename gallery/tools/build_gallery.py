@@ -27,7 +27,7 @@ online before point at different crystals afterwards.
 
 Usage: python -I tools/build_gallery.py [--renumber]
 """
-import html, os, re, subprocess, sys
+import hashlib, html, os, re, subprocess, sys
 from datetime import datetime
 from pathlib import Path
 
@@ -128,6 +128,13 @@ def video_span(it, dur):
 def built(it, cid):
     kinds = ("t", "f", "l", "v") if it.get("kind") == "video" else ("t", "f")
     return all((OUT / k / f"{cid}{KINDS[k]}").exists() for k in kinds)
+
+
+def media_url(kind, cid):
+    """Version public URLs by actual encoded bytes, not reusable catalogue IDs."""
+    name = f"{cid}{KINDS[kind]}"
+    digest = hashlib.sha256((OUT / kind / name).read_bytes()).hexdigest()[:20]
+    return f"/gallery/a/{kind}/{name}?v={digest}"
 
 
 def inject(marker, content, inline=False, p=None):
@@ -240,12 +247,12 @@ def main():
         i = d["id"]
         if d.get("video"):
             # Without the script, the link plays the clip itself.
-            link = (f'<li data-colour="{d["colour"]}" class="video"><a href="/gallery/a/v/{i}.mp4" data-poster="/gallery/a/f/{i}.webp" '
-                    f'data-loop="/gallery/a/l/{i}.mp4" data-seconds="{round(d["video"])}" ')
+            link = (f'<li data-colour="{d["colour"]}" class="video"><a href="{media_url("v", i)}" data-poster="{media_url("f", i)}" '
+                    f'data-loop="{media_url("l", i)}" data-seconds="{round(d["video"])}" ')
         else:
-            link = f'<li data-colour="{d["colour"]}"><a href="/gallery/a/f/{i}.webp" '
+            link = f'<li data-colour="{d["colour"]}"><a href="{media_url("f", i)}" '
         return (link + f'data-id="{i}" data-year="{d["year"]}" data-w="{d["f"][0]}" data-h="{d["f"][1]}">'
-                f'<img src="/gallery/a/t/{i}.webp" width="{d["t"][0]}" height="{d["t"][1]}" '
+                f'<img src="{media_url("t", i)}" width="{d["t"][0]}" height="{d["t"][1]}" '
                 f'alt="{alt(d)}" loading="lazy" decoding="async"></a></li>')
 
     wall = "\n".join(tile(d) for d in data)
@@ -260,13 +267,13 @@ def main():
     inject("count", f'<span class="count">{len(data):,}</span>', inline=True)
     inject("span", html.escape(span), inline=True)
     inject("opening",
-           f'<img class="glow" src="/gallery/a/f/{first["id"]}.webp" width="{first["f"][0]}" height="{first["f"][1]}" alt="" fetchpriority="high">')
+           f'<img class="glow" src="{media_url("f", first["id"])}" width="{first["f"][0]}" height="{first["f"][1]}" alt="" fetchpriority="high">')
     inject("wall", wall)
     inject("filters", filters)
 
     top = ([d for d in data if d["star"]] + [d for d in data if not d["star"]])[:SHOWCASE]
     showcase = "\n".join(
-        f'<li><a href="/gallery"><img src="/gallery/a/t/{d["id"]}.webp" width="{d["t"][0]}" height="{d["t"][1]}" '
+        f'<li><a href="/gallery"><img src="{media_url("t", d["id"])}" width="{d["t"][0]}" height="{d["t"][1]}" '
         f'alt="{alt(d)}"{lazy} decoding="async"></a></li>'
         for i, d in enumerate(top) for lazy in ["" if i < 6 else ' loading="lazy"'])
     inject("showcase", showcase, p=HOME)
