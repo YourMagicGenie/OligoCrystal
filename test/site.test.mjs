@@ -56,7 +56,7 @@ test("every local link and image resolves", () => {
   for (const f of html) {
     for (const [, ref] of read(f).matchAll(/(?:href|src|poster)="([^"]+)"/g)) {
       if (/^(https?:|mailto:|#)/.test(ref)) continue;
-      const path = ref.split("#")[0];
+      const path = ref.split(/[?#]/)[0];
       if (!path) continue;
       // Films are served from R2 by src/worker.js, not from site/.
       // Crystal Gallery photos are served from R2 too (checked in gallery/test/).

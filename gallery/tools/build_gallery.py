@@ -27,7 +27,7 @@ online before point at different crystals afterwards.
 
 Usage: python -I tools/build_gallery.py [--renumber]
 """
-import html, os, re, subprocess, sys
+import hashlib, html, os, re, subprocess, sys
 from datetime import datetime
 from pathlib import Path
 
@@ -130,6 +130,13 @@ def built(it, cid):
     return all((OUT / k / f"{cid}{KINDS[k]}").exists() for k in kinds)
 
 
+def media_url(kind, cid):
+    """Version public URLs by actual encoded bytes, not reusable catalogue IDs."""
+    name = f"{cid}{KINDS[kind]}"
+    digest = hashlib.sha256((OUT / kind / name).read_bytes()).hexdigest()[:20]
+    return f"/gallery/a/{kind}/{name}?v={digest}"
+
+
 def inject(marker, content, inline=False, p=None):
     p = p or lib.PAGE
     s = p.read_text(encoding="utf-8")
@@ -150,16 +157,24 @@ def year_of(it, src):
 def renumber(cur, shown):
     """Number the Gallery OC-0001... in its order; move built photos to their new names."""
     new = {s: f"OC-{i:04d}" for i, s in enumerate(shown, 1)}
+    stationary = set()
     moves = []  # (old id, new id) for built photos that change name
     for s, it in cur["items"].items():
         old = it.get("id")
         if s in new:
             if old and old != new[s]:
                 moves.append((old, new[s]))
+            if old == new[s]:
+                stationary.add(old)
+            if not old:
+                it.pop("pub", None)
             it["id"] = new[s]
         elif old:
             it["id"] = None  # hidden: renumbered if it comes back
     # Two steps, through temporary names, so no rename overwrites a photo still to move.
+    # Clear abandoned destinations before restoring staged assets. Otherwise a
+    # newly numbered item can inherit a hidden item’s old files.
+    destinations = set(new.values())
     for d, ext in KINDS.items():
         staged = []
         for old, nid in moves:
@@ -168,6 +183,8 @@ def renumber(cur, shown):
                 tmp = src.with_name(f"renumber-{nid}{ext}")
                 src.replace(tmp)
                 staged.append((tmp, OUT / d / f"{nid}{ext}"))
+        for cid in destinations - stationary:
+            (OUT / d / f"{cid}{ext}").unlink(missing_ok=True)
         for tmp, dest in staged:
             tmp.replace(dest)
     lib.save_curation(cur)
@@ -240,12 +257,12 @@ def main():
         i = d["id"]
         if d.get("video"):
             # Without the script, the link plays the clip itself.
-            link = (f'<li data-colour="{d["colour"]}" class="video"><a href="/gallery/a/v/{i}.mp4" data-poster="/gallery/a/f/{i}.webp" '
-                    f'data-loop="/gallery/a/l/{i}.mp4" data-seconds="{round(d["video"])}" ')
+            link = (f'<li data-colour="{d["colour"]}" class="video"><a href="{media_url("v", i)}" data-poster="{media_url("f", i)}" '
+                    f'data-loop="{media_url("l", i)}" data-seconds="{round(d["video"])}" ')
         else:
-            link = f'<li data-colour="{d["colour"]}"><a href="/gallery/a/f/{i}.webp" '
+            link = f'<li data-colour="{d["colour"]}"><a href="{media_url("f", i)}" '
         return (link + f'data-id="{i}" data-year="{d["year"]}" data-w="{d["f"][0]}" data-h="{d["f"][1]}">'
-                f'<img src="/gallery/a/t/{i}.webp" width="{d["t"][0]}" height="{d["t"][1]}" '
+                f'<img src="{media_url("t", i)}" width="{d["t"][0]}" height="{d["t"][1]}" '
                 f'alt="{alt(d)}" loading="lazy" decoding="async"></a></li>')
 
     wall = "\n".join(tile(d) for d in data)
@@ -260,13 +277,13 @@ def main():
     inject("count", f'<span class="count">{len(data):,}</span>', inline=True)
     inject("span", html.escape(span), inline=True)
     inject("opening",
-           f'<img class="glow" src="/gallery/a/f/{first["id"]}.webp" width="{first["f"][0]}" height="{first["f"][1]}" alt="" fetchpriority="high">')
+           f'<img class="glow" src="{media_url("f", first["id"])}" width="{first["f"][0]}" height="{first["f"][1]}" alt="" fetchpriority="high">')
     inject("wall", wall)
     inject("filters", filters)
 
     top = ([d for d in data if d["star"]] + [d for d in data if not d["star"]])[:SHOWCASE]
     showcase = "\n".join(
-        f'<li><a href="/gallery"><img src="/gallery/a/t/{d["id"]}.webp" width="{d["t"][0]}" height="{d["t"][1]}" '
+        f'<li><a href="/gallery"><img src="{media_url("t", d["id"])}" width="{d["t"][0]}" height="{d["t"][1]}" '
         f'alt="{alt(d)}"{lazy} decoding="async"></a></li>'
         for i, d in enumerate(top) for lazy in ["" if i < 6 else ' loading="lazy"'])
     inject("showcase", showcase, p=HOME)
