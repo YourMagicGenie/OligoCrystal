@@ -87,15 +87,20 @@ test("every image has an alt attribute", () => {
   }
 });
 
-test("home page has the required sections", () => {
+test("home page presents the collection and vision with clear availability", () => {
   const s = read(join(root, "index.html"));
-  for (const id of ["honest", "how", "pieces", "faq", "waitlist", "social"]) {
+  for (const id of ["pieces", "story", "waitlist"]) {
     assert.match(s, new RegExp(`id="${id}"`), id);
   }
   const t = visibleText(s);
-  assert.match(t, /proof of concept/i);
-  assert.match(t, /not accepting DNA samples/i);
-  assert.match(t, /What happens to my DNA sample\?/);
+  assert.match(t, /collection is in development/i);
+  assert.match(t, /not taking orders or accepting DNA samples/i);
+  assert.match(t, /3D concept renders, not finished jewellery/i);
+  assert.doesNotMatch(s, /id="(?:honest|how|faq)"|<details\b|href="#(?:how|faq)"/);
+  assert.doesNotMatch(t, /affordable|honest note|purification|magnesium|ammonium|not yet shown/i);
+  for (const [, id] of s.matchAll(/href="#([^"]+)"/g)) {
+    assert.ok(s.includes(`id="${id}"`), `missing home anchor: ${id}`);
+  }
   assert.match(t, /privacy/i);
 });
 
@@ -137,14 +142,14 @@ test("scripts are first-party and make no network, storage or cookie calls", () 
 test("concept films are muted, inline, have posters and stay small", () => {
   const s = read(join(root, "index.html"));
   const videos = [...s.matchAll(/<video\b[^>]*>/g)].map((m) => m[0]);
-  assert.equal(videos.length, 3);
+  assert.equal(videos.length, 2);
   for (const v of videos) {
     for (const attr of ["muted", "playsinline", "loop", "poster=", "aria-label="]) {
       assert.ok(v.includes(attr), `${attr} missing: ${v}`);
     }
   }
   // Built films live in the git-ignored site/films/ and go to R2; check them when present.
-  for (const name of ["formation", "necklace", "earrings"]) {
+  for (const name of ["necklace", "earrings"]) {
     for (const ext of ["mp4", "webm", "webp"]) {
       assert.match(s, new RegExp(`"/films/${name}\\.${ext}"`), `${name}.${ext} not used`);
       const f = join(root, "films", `${name}.${ext}`);

@@ -197,3 +197,26 @@ details p { color: var(--muted); margin: .75rem 0 0; }
   .card { padding: .75rem; }
   summary { font-size: 1rem; }
 }
+
+/* Home collection: a quiet editorial rhythm beneath the unchanged crystal showcase. */
+.home #pieces, .home .brand-story, .home .waitlist { padding-block: clamp(3.5rem, 8vw, 6rem); }
+.home #pieces h2, .home .brand-story h2, .home .waitlist h2 {
+  font-family: Georgia, "Times New Roman", serif;
+  font-weight: 400;
+  font-size: clamp(2.2rem, 4.5vw, 3.5rem);
+  letter-spacing: -.025em;
+}
+.home #pieces .eyebrow, .home .brand-story .eyebrow, .home .waitlist .eyebrow { color: var(--muted); }
+.home #pieces .cards { gap: clamp(1.5rem, 4vw, 3.5rem); margin-block: 2.5rem 1.5rem; }
+.home #pieces .card { padding: 0; border: 0; border-radius: 0; background: transparent; }
+.home #pieces .film-frame { border: 0; border-radius: 0; }
+.home #pieces .card figcaption { padding-top: 1.5rem; }
+.home #pieces .card h3 { font-weight: 450; letter-spacing: .025em; }
+.home #pieces .fineprint { font-size: .82rem; }
+.home .brand-story { max-width: 100%; }
+.home .brand-story > * { max-width: 42rem; }
+.home .brand-story > p:not(.eyebrow):not(.fineprint) { color: var(--muted); }
+.home .brand-story .story-lede { font-size: clamp(1.2rem, 2.5vw, 1.5rem); }
+.home .brand-story .fineprint { margin-top: 2rem; }
+.home .waitlist .button { background: transparent; color: var(--text); border: 1px solid var(--muted); border-radius: 0; font-weight: 450; }
+.home .waitlist .button:hover { border-color: var(--text); background: var(--text); color: var(--bg); }

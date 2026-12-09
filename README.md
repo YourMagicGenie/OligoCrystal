@@ -4,6 +4,10 @@ Websites for OligoCrystal, a YMG Consulting Services proof of concept: crystal a
 
 Live at <https://oligocrystal.ymgconsultingservices.com/>, gallery at <https://oligocrystal.ymgconsultingservices.com/gallery>.
 
+## Brand direction
+
+The home page positions OligoCrystal as personal jewellery in crystal and glass, led by beauty, individuality and emotional meaning. Preserve the opening Crystal Gallery showcase. Below it, use a restrained collection presentation, a short brand vision and an email launch invitation. Avoid budget-price promises, process diagrams and a research FAQ. Keep concept renders labelled and availability explicit; the product remains in development. This direction supersedes the earlier affordable/science-first public positioning (owner request, 9 December 2026).
+
 ## What this site is (and is not)
 
 - A static, single-page announcement plus a privacy page. No cookies, no analytics, no forms. The only script is `site/films.js`, first-party, which adds pause buttons to the concept films and respects reduced-motion settings.
@@ -36,7 +40,7 @@ The Content-Security-Policy is `default-src 'none'` with only same-origin script
 
 ## Concept films
 
-The three looping films on the home page are rendered from procedural Blender scripts in `films/`. There are no downloaded models, textures or HDRIs, so the films can be rebuilt exactly.
+The two jewellery films on the home page and the retained formation animation are rendered from procedural Blender scripts in `films/`. There are no downloaded models, textures or HDRIs, so the films can be rebuilt exactly.
 
 - `formation.py`: a DNA strand sinks into a droplet of salt solution, the droplet dries and spherulite crystal fans grow inward from the coffee ring. They are shaded with Michel-Levy interference colours and polarizer extinction. Rendered in Eevee.
 - `jewelry.py --piece necklace|earrings`: double-walled glass pendant and drop earrings with crystals that bloom inside the glass and melt back so the clip loops. Rendered in Cycles on the CPU.
