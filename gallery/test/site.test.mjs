@@ -53,14 +53,14 @@ test("every local link resolves (photos are served from R2, checked below)", () 
 
 test("photo and video addresses are only catalogue-numbered WebP and MP4 files", () => {
   for (const [, ref] of page.matchAll(/(?:href|src|data-poster|data-loop)="(\/gallery\/a\/[^"]+)"/g)) {
-    assert.match(ref, /^\/gallery\/a\/([tf]\/OC-\d{4,}\.webp|[lv]\/OC-\d{4,}\.mp4)$/, ref);
+    assert.match(ref.split("?")[0], /^\/gallery\/a\/([tf]\/OC-\d{4,}\.webp|[lv]\/OC-\d{4,}\.mp4)$/, ref);
   }
 });
 
 test("every video tile has its poster, loop and clip, and the viewer plays silently inline", () => {
-  for (const [li, id] of page.matchAll(/<li [^>]*class="video"><a href="\/gallery\/a\/v\/(OC-\d{4,})\.mp4"[^>]*>/g)) {
-    assert.ok(li.includes(`data-poster="/gallery/a/f/${id}.webp"`), id);
-    assert.ok(li.includes(`data-loop="/gallery/a/l/${id}.mp4"`), id);
+  for (const [li, id] of page.matchAll(/<li [^>]*class="video"><a href="\/gallery\/a\/v\/(OC-\d{4,})\.mp4\?v=[^"]+"[^>]*>/g)) {
+    assert.ok(li.includes(`data-poster="/gallery/a/f/${id}.webp?v=`), id);
+    assert.ok(li.includes(`data-loop="/gallery/a/l/${id}.mp4?v=`), id);
   }
   const v = page.match(/<video [^>]*id="viewer-video"[^>]*>/)[0];
   for (const a of ["muted", "playsinline", "controls"]) assert.match(v, new RegExp(`\\s${a}[\\s>]`), a);
@@ -109,7 +109,7 @@ test("gallery counts match the wall", () => {
 test("the home page shows the top 5–20 crystals first, kept distinct from the jewelry", () => {
   const home = read("index.html");
   const show = home.match(/<!-- showcase:start -->([\s\S]*?)<!-- showcase:end -->/)[1];
-  const tiles = [...show.matchAll(/<img src="(\/gallery\/a\/t\/OC-\d{4,}\.webp)"/g)].map((m) => m[1]);
+  const tiles = [...show.matchAll(/<img src="(\/gallery\/a\/t\/OC-\d{4,}\.webp\?v=[^"]+)"/g)].map((m) => m[1]);
   assert.ok(tiles.length >= 5 && tiles.length <= 20, `${tiles.length} crystals`);
   for (const t of tiles) assert.ok(page.includes(`src="${t}"`), `${t} is not on the gallery wall`);
   assert.ok(home.indexOf("showcase:start") < home.indexOf('id="pieces"'), "showcase comes before the jewelry");
