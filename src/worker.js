@@ -13,7 +13,7 @@
 
 const PHOTO = /^\/gallery\/a\/([tf])\/(OC-\d{4,})\.webp$/;
 export const CLIP = /^\/gallery\/a\/([lv])\/(OC-\d{4,})\.mp4$/;
-export const FILM = /^\/films\/(formation|necklace|earrings)\.(mp4|webm|webp)$/;
+export const FILM = /^\/films\/(necklace|earrings)\.(mp4|webm|webp)$/;
 const FILM_TYPES = { mp4: "video/mp4", webm: "video/webm", webp: "image/webp" };
 
 // Static files get their headers from site/_headers; Worker responses don't,

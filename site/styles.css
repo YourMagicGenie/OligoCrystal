@@ -89,14 +89,7 @@ h3 { font-size: 1.15rem; }
 .button.ghost { background: transparent; color: var(--text); border: 1px solid var(--line); }
 .button.ghost:hover { border-color: var(--amber); color: var(--amber); }
 
-.notice { }
-.notice > * { max-width: 46rem; }
-.notice .eyebrow { margin-top: -.25rem; }
-.notice ul { padding-left: 1.2rem; }
-
-.steps { list-style: none; padding: 0; margin: 2rem 0 0; display: grid; gap: 1.25rem; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); }
-.steps li, .card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 1.25rem; }
-.steps p { color: var(--muted); margin: 0; }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 1.25rem; }
 
 .cards { display: grid; gap: 1.25rem; grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr)); margin-top: 2rem; }
 .card { margin: 0; }
@@ -106,7 +99,6 @@ h3 { font-size: 1.15rem; }
 
 /* Concept films */
 .film { margin: 0; }
-.film-wide { margin-top: 2rem; }
 .film-frame {
   position: relative;
   border-radius: var(--radius);
@@ -118,8 +110,6 @@ h3 { font-size: 1.15rem; }
 .card .film-frame { border-radius: calc(var(--radius) - 4px); box-shadow: none; }
 .film-video { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; object-fit: cover; }
 .card .film-video { aspect-ratio: 1 / 1; }
-.film-wide figcaption { color: var(--muted); font-size: .95rem; max-width: 46rem; padding-top: .9rem; }
-.film-wide figcaption strong { color: var(--text); }
 .film-toggle {
   position: absolute;
   right: .75rem;
@@ -137,20 +127,7 @@ h3 { font-size: 1.15rem; }
 }
 .film-toggle:hover { border-color: var(--amber); color: var(--amber); }
 
-details { border-bottom: 1px solid var(--line); padding: 1rem 0; max-width: 46rem; }
-summary { cursor: pointer; font-weight: 600; font-size: 1.08rem; }
-summary:hover { color: var(--teal); }
-details p { color: var(--muted); margin: .75rem 0 0; }
-
 .waitlist > * { max-width: 42rem; }
-
-.follow { margin-top: 2rem; padding-top: 1.25rem; border-top: 1px solid var(--line); color: var(--muted); font-size: .95rem; }
-.follow strong { color: var(--text); }
-.social { list-style: none; padding: 0; display: flex; flex-wrap: wrap; gap: 1rem; }
-.social li { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: .9rem 1.2rem; display: flex; flex-wrap: wrap; gap: .5rem; align-items: baseline; }
-.platform { font-weight: 650; }
-.handle { color: var(--violet); }
-.soon { color: var(--muted); font-size: .85rem; }
 
 .prose { max-width: 44rem; padding-top: 2rem; padding-bottom: 3rem; }
 .prose h2 { margin-top: 2rem; font-size: 1.35rem; }
@@ -171,13 +148,12 @@ details p { color: var(--muted); margin: .75rem 0 0; }
 .showcase-link { color: var(--text); font-weight: 600; font-size: 1rem; text-decoration: none; }
 .showcase-link:hover { color: var(--amber); }
 .showcase-link .count { color: var(--amber); }
-.film-how { margin: 1.5rem 0 0; }
 
 @media (min-width: 56rem) {
   .hero { grid-template-columns: 1fr 1.05fr; padding-top: 3.5rem; }
 }
 
-/* Phones: one calm header row, tighter rhythm, compact steps */
+/* Phones: one calm header row, tighter rhythm */
 @media (max-width: 40rem) {
   body { font-size: 1rem; }
   .top { padding: .75rem 1rem; }
@@ -189,13 +165,8 @@ details p { color: var(--muted); margin: .75rem 0 0; }
   .hero .showcase { order: -1; }
   h1 { font-size: 2.1rem; }
   .lede { font-size: 1.05rem; }
-  .steps { gap: .75rem; }
-  .steps li { display: grid; grid-template-columns: 3.25rem 1fr; gap: 0 .9rem; padding: 1rem; }
-  .steps li img { width: 3.25rem; height: 3.25rem; grid-row: span 2; }
-  .steps h3 { margin-bottom: .25rem; }
   .cards { gap: 1rem; }
   .card { padding: .75rem; }
-  summary { font-size: 1rem; }
 }
 
 /* Home collection: a quiet editorial rhythm beneath the unchanged crystal showcase. */
@@ -213,10 +184,8 @@ details p { color: var(--muted); margin: .75rem 0 0; }
 .home #pieces .card figcaption { padding-top: 1.5rem; }
 .home #pieces .card h3 { font-weight: 450; letter-spacing: .025em; }
 .home #pieces .fineprint { font-size: .82rem; }
-.home .brand-story { max-width: 100%; }
 .home .brand-story > * { max-width: 42rem; }
-.home .brand-story > p:not(.eyebrow):not(.fineprint) { color: var(--muted); }
+.home .brand-story > p:not(.eyebrow) { color: var(--muted); }
 .home .brand-story .story-lede { font-size: clamp(1.2rem, 2.5vw, 1.5rem); }
-.home .brand-story .fineprint { margin-top: 2rem; }
 .home .waitlist .button { background: transparent; color: var(--text); border: 1px solid var(--muted); border-radius: 0; font-weight: 450; }
 .home .waitlist .button:hover { border-color: var(--text); background: var(--text); color: var(--bg); }

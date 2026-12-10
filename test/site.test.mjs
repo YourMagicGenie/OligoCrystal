@@ -95,13 +95,24 @@ test("home page presents the collection and vision with clear availability", () 
   const t = visibleText(s);
   assert.match(t, /collection is in development/i);
   assert.match(t, /not taking orders or accepting DNA samples/i);
-  assert.match(t, /3D concept renders, not finished jewellery/i);
-  assert.doesNotMatch(s, /id="(?:honest|how|faq)"|<details\b|href="#(?:how|faq)"/);
-  assert.doesNotMatch(t, /affordable|honest note|purification|magnesium|ammonium|not yet shown/i);
-  for (const [, id] of s.matchAll(/href="#([^"]+)"/g)) {
-    assert.ok(s.includes(`id="${id}"`), `missing home anchor: ${id}`);
-  }
+  assert.match(t, /3D concept renders, not finished jewelry/i);
+  assert.doesNotMatch(s, /id="(?:honest|how|faq)"|<details\b/);
+  // Hand-written copy only: the showcase block is rebuilt by gallery/tools/build_gallery.py.
+  const copy = visibleText(s.replace(/<!-- showcase:start -->[\s\S]*?<!-- showcase:end -->/, ""));
+  assert.doesNotMatch(copy, /affordable|honest note|purification|magnesium|ammonium|not yet shown/i);
   assert.match(t, /privacy/i);
+});
+
+// Gallery links back to home-page sections (/#id), so check those across pages too.
+test("every in-page and home-page anchor link has a target", () => {
+  const home = read(join(root, "index.html"));
+  for (const f of [...html, join(root, "gallery.html")]) {
+    const s = read(f);
+    for (const [, page, id] of s.matchAll(/href="(\/)?#([^"]+)"/g)) {
+      const target = page ? home : s;
+      assert.ok(target.includes(`id="${id}"`), `${f} -> ${page ?? ""}#${id} has no target`);
+    }
+  }
 });
 
 // The research has not validated DNA retention, lattice identity or durability.
