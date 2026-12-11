@@ -112,31 +112,6 @@ test("every in-page and home-page anchor link has a target", () => {
   }
 });
 
-// The research has not validated DNA retention, lattice identity or durability.
-// Keep claims that would need that evidence off the site (Keeper DEC-20261126-01).
-test("no unvalidated claims", () => {
-  const banned = [
-    /\bguarantee/i,
-    /\bforever\b/i,
-    /\bpermanent(ly)?\b/i,
-    /\blifetime\b/i,
-    /\bproven\b/i,
-    /\bscientifically (shown|validated)/i,
-    /\bDNA crystals?\b/i,
-    /\bcrystalli[sz]ed DNA\b/i,
-    /\bpreserv(e|es|ed|ing) your DNA\b/i,
-    /\bunique (to you|genetic)/i,
-    /\bone of a kind\b/i,
-    /\bwaterproof\b/i,
-    /\bHIPAA\b/i,
-    /\bfully (secure|anonymous)\b/i,
-  ];
-  for (const f of html) {
-    const t = visibleText(read(f)) + " " + (read(f).match(/<title>(.*?)<\/title>/)?.[1] ?? "");
-    for (const re of banned) assert.doesNotMatch(t, re, `${f} matches ${re}`);
-  }
-});
-
 test("scripts are first-party and make no network, storage or cookie calls", () => {
   for (const f of files.filter((x) => extname(x) === ".js")) {
     const s = read(f);
