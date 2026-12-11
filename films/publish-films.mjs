@@ -14,7 +14,7 @@ import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { join, dirname } from "node:path";
 
-const NAMES = ["formation", "necklace", "earrings"];
+const NAMES = ["necklace", "earrings"];
 const TYPES = { mp4: "video/mp4", webm: "video/webm", webp: "image/webp" };
 const MAX = 8 * 1024 * 1024;
 

@@ -1,6 +1,6 @@
 """Render the OligoCrystal concept films with Blender and encode them for the site.
 
-    py -3.12 films/build_films.py                # render + encode all films
+    py -3.12 films/build_films.py                # render + encode the films shown on the site
     py -3.12 films/build_films.py --only necklace
     py -3.12 films/build_films.py --encode-only  # re-encode existing frames
 
@@ -22,6 +22,8 @@ FILMS = {
     "necklace": ("jewelry.py", ["--piece", "necklace"], "cycles", "40"),
     "earrings": ("jewelry.py", ["--piece", "earrings"], "cycles", "40"),
 }
+# The formation film is kept for reference but is no longer on the site; render it with --only formation.
+ON_SITE = ["necklace", "earrings"]
 POSTER_FRAME = {"formation": 300, "necklace": 100, "earrings": 100}
 # Soft bloom: lift highlights, blur them and screen them back over the frame.
 BLOOM = ("split[a][b];[b]curves=all='0/0 0.55/0 1/1',gblur=sigma=14[g];"
@@ -79,7 +81,7 @@ def main():
     ap.add_argument("--only", choices=list(FILMS))
     ap.add_argument("--encode-only", action="store_true")
     a = ap.parse_args()
-    for name in [a.only] if a.only else FILMS:
+    for name in [a.only] if a.only else ON_SITE:
         if not a.encode_only:
             render(name)
         encode(name)

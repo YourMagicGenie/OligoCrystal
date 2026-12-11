@@ -4,6 +4,10 @@ Websites for OligoCrystal, a YMG Consulting Services proof of concept: crystal a
 
 Live at <https://oligocrystal.ymgconsultingservices.com/>, gallery at <https://oligocrystal.ymgconsultingservices.com/gallery>.
 
+## Brand direction
+
+The home page presents OligoCrystal as luxury personal jewelry. The rules for its copy are in `AGENTS.md`.
+
 ## What this site is (and is not)
 
 - A static, single-page announcement plus a privacy page. No cookies, no analytics, no forms. The only script is `site/films.js`, first-party, which adds pause buttons to the concept films and respects reduced-motion settings.
@@ -15,7 +19,7 @@ Live at <https://oligocrystal.ymgconsultingservices.com/>, gallery at <https://o
 | Path | Purpose |
 | --- | --- |
 | `site/` | Everything that is served: HTML, CSS, SVG art, the gallery page (`gallery.html`, `gallery/`), `_headers` (CSP and security headers), `_redirects`, `robots.txt`, `sitemap.xml` |
-| `films/` | Blender scripts that render the 3D concept films (crystal formation, necklace, earrings) and the script that uploads them to R2; see below |
+| `films/` | Blender scripts that render the 3D concept films (necklace, earrings, and the unused crystal-formation film) and the script that uploads them to R2; see below |
 | `wrangler.jsonc`, `src/worker.js` | Cloudflare Worker config with the custom domain. Static files, plus a small script that serves the gallery photos from the private R2 bucket `oligocrystal-gallery-images` and the films from `oligocrystal-films` |
 | `test/` | Node built-in tests for links, headers and content rules |
 | `gallery/` | The Crystal Gallery's curator, photo build and R2 upload tools, and its tests; see [`gallery/README.md`](gallery/README.md) |
@@ -36,15 +40,15 @@ The Content-Security-Policy is `default-src 'none'` with only same-origin script
 
 ## Concept films
 
-The three looping films on the home page are rendered from procedural Blender scripts in `films/`. There are no downloaded models, textures or HDRIs, so the films can be rebuilt exactly.
+The two jewelry films on the home page are rendered from procedural Blender scripts in `films/`. There are no downloaded models, textures or HDRIs, so the films can be rebuilt exactly.
 
-- `formation.py`: a DNA strand sinks into a droplet of salt solution, the droplet dries and spherulite crystal fans grow inward from the coffee ring. They are shaded with Michel-Levy interference colours and polarizer extinction. Rendered in Eevee.
+- `formation.py`: a DNA strand sinks into a droplet of salt solution, the droplet dries and spherulite crystal fans grow inward from the coffee ring. They are shaded with Michel-Levy interference colours and polarizer extinction. Rendered in Eevee. Kept for reference; it is no longer on the site, published or served. Render it with `--only formation`.
 - `jewelry.py --piece necklace|earrings`: double-walled glass pendant and drop earrings with crystals that bloom inside the glass and melt back so the clip loops. Rendered in Cycles on the CPU.
 - `oc_common.py`, `oc_crystals.py`: shared scene helpers, the crystal generator (growth with impingement) and the crystal shader.
 
 ```powershell
 winget install BlenderFoundation.Blender Gyan.FFmpeg   # once
-py -3.12 films/build_films.py                          # render + encode all (about 3 h on a laptop CPU)
+py -3.12 films/build_films.py                          # render + encode the site's films (hours on a laptop CPU)
 py -3.12 films/build_films.py --only necklace --encode-only
 ```
 

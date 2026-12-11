@@ -11,6 +11,10 @@ Paths are lowercase; `site/_redirects` sends other spellings to `/gallery`. Gall
 
 Project memory lives in Project Keeper (`YourMagicGenie/Obsidian-Project-Keeper`), project `oligocrystal-proof-of-concept`. Read its central note and Status note before substantial work. When work here changes the project durably (launch, new canonical decision, scope change), update Keeper as part of the work. Routine commits don't need a Keeper entry.
 
+## Public brand direction — 2026-12-09
+
+The owner now wants luxury personalized jewelry positioning. Lead with the visual collection, beauty and personal meaning. Preserve the opening gallery image grid. Keep the home page free of technical process explanations, budget-price promises, the research caveat list and FAQ. The short brand vision replaces the former "honest note". Keep availability clear, concept renders labelled and the gallery/product distinction visible. Do not invent precious materials, validated DNA retention, genetic uniqueness or product performance.
+
 ## Rules for the whole site
 
 - **No third-party anything.** No analytics, cookies, fonts or CDNs. CSP allows first-party scripts only.

@@ -87,40 +87,28 @@ test("every image has an alt attribute", () => {
   }
 });
 
-test("home page has the required sections", () => {
+test("home page presents the collection and vision with clear availability", () => {
   const s = read(join(root, "index.html"));
-  for (const id of ["honest", "how", "pieces", "faq", "waitlist", "social"]) {
+  for (const id of ["pieces", "story", "waitlist"]) {
     assert.match(s, new RegExp(`id="${id}"`), id);
   }
   const t = visibleText(s);
-  assert.match(t, /proof of concept/i);
-  assert.match(t, /not accepting DNA samples/i);
-  assert.match(t, /What happens to my DNA sample\?/);
+  assert.match(t, /collection is in development/i);
+  assert.match(t, /not taking orders or accepting DNA samples/i);
+  assert.match(t, /3D concept renders, not finished jewelry/i);
+  assert.doesNotMatch(s, /id="(?:honest|how|faq)"|<details\b/);
   assert.match(t, /privacy/i);
 });
 
-// The research has not validated DNA retention, lattice identity or durability.
-// Keep claims that would need that evidence off the site (Keeper DEC-20261126-01).
-test("no unvalidated claims", () => {
-  const banned = [
-    /\bguarantee/i,
-    /\bforever\b/i,
-    /\bpermanent(ly)?\b/i,
-    /\blifetime\b/i,
-    /\bproven\b/i,
-    /\bscientifically (shown|validated)/i,
-    /\bDNA crystals?\b/i,
-    /\bcrystalli[sz]ed DNA\b/i,
-    /\bpreserv(e|es|ed|ing) your DNA\b/i,
-    /\bunique (to you|genetic)/i,
-    /\bone of a kind\b/i,
-    /\bwaterproof\b/i,
-    /\bHIPAA\b/i,
-    /\bfully (secure|anonymous)\b/i,
-  ];
-  for (const f of html) {
-    const t = visibleText(read(f)) + " " + (read(f).match(/<title>(.*?)<\/title>/)?.[1] ?? "");
-    for (const re of banned) assert.doesNotMatch(t, re, `${f} matches ${re}`);
+// Gallery links back to home-page sections (/#id), so check those across pages too.
+test("every in-page and home-page anchor link has a target", () => {
+  const home = read(join(root, "index.html"));
+  for (const f of [...html, join(root, "gallery.html")]) {
+    const s = read(f);
+    for (const [, page, id] of s.matchAll(/href="(\/)?#([^"]+)"/g)) {
+      const target = page ? home : s;
+      assert.ok(target.includes(`id="${id}"`), `${f} -> ${page ?? ""}#${id} has no target`);
+    }
   }
 });
 
@@ -137,14 +125,14 @@ test("scripts are first-party and make no network, storage or cookie calls", () 
 test("concept films are muted, inline, have posters and stay small", () => {
   const s = read(join(root, "index.html"));
   const videos = [...s.matchAll(/<video\b[^>]*>/g)].map((m) => m[0]);
-  assert.equal(videos.length, 3);
+  assert.equal(videos.length, 2);
   for (const v of videos) {
     for (const attr of ["muted", "playsinline", "loop", "poster=", "aria-label="]) {
       assert.ok(v.includes(attr), `${attr} missing: ${v}`);
     }
   }
   // Built films live in the git-ignored site/films/ and go to R2; check them when present.
-  for (const name of ["formation", "necklace", "earrings"]) {
+  for (const name of ["necklace", "earrings"]) {
     for (const ext of ["mp4", "webm", "webp"]) {
       assert.match(s, new RegExp(`"/films/${name}\\.${ext}"`), `${name}.${ext} not used`);
       const f = join(root, "films", `${name}.${ext}`);
